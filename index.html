@@ -318,14 +318,8 @@
     <h2 id="cloudTitle">Mit GitHub synchronisieren</h2>
     <label for="cToken">GitHub-Token (feingranular, beginnt mit github_pat_)</label>
     <input type="password" id="cToken" placeholder="github_pat_..." autocomplete="off">
-    <label for="cRepo">Repo (dein-name/aufgaben oder die GitHub-Adresse)</label>
-    <input type="text" id="cRepo" placeholder="dein-name/aufgaben" autocomplete="off">
-    <label for="cFile">Dateiname im Repo</label>
-    <input type="text" id="cFile" value="todo-daten.json" autocomplete="off">
-    <label for="cBranch">Zweig im Repo (Standard main)</label>
-    <input type="text" id="cBranch" value="main" autocomplete="off">
     <label class="checkline"><input type="checkbox" id="cRemember" checked> Token auf diesem Gerät merken</label>
-    <div class="hint">So geht's: Erstelle auf github.com ein privates Repository, z. B. aufgaben. Dann in den Einstellungen (oben rechts dein Profilbild → Settings → Developer settings → Personal access tokens → Fine-grained tokens) einen Token erstellen: Token name frei, Expiration beliebig (auch "No expiration" möglich), Repository access → "Only select repositories" → dein Repo auswählen, Permissions → Repository permissions → Contents auf "Read and write" setzen, alles andere bleibt leer. Den Token hier einfügen. Er ist die einzige Berechtigung und gilt nur für dieses eine Repo: Behandle ihn wie ein Passwort, du kannst ihn in GitHub jederzeit löschen. Die Aufgaben liegen als todo-daten.json im privaten Repo, lesbar nur für dich. Zugangsdaten und Passwörter speichert die App nirgendwo, außer dem Token in diesem Browser, wenn "merken" angehakt ist. Die App selbst speicherst du wie bisher lokal auf deinen Geräten.</div>
+    <div class="hint">So geht's: Erstelle in den GitHub-Einstellungen (Profilbild → Settings → Developer settings → Personal access tokens → Fine-grained tokens) einen Token: Repository access → "Only select repositories" → dein Aufgaben-Repo aufgaben auswählen, Permissions → Repository permissions → Contents auf "Read and write" setzen, alles andere bleibt leer. Den Token hier einfügen. Er ist die einzige Berechtigung: Behandle ihn wie ein Passwort, du kannst ihn in GitHub jederzeit löschen. Deine Aufgaben liegen als todo-daten.json im privaten Repo Christoph787/aufgaben, lesbar nur für dich. Zugangsdaten und Passwörter speichert die App nirgendwo, außer dem Token in diesem Browser, wenn "merken" angehakt ist.</div>
     <div class="btns">
       <button class="save" id="cConnect">Verbinden</button>
       <button id="cClose">Schließen</button>
@@ -477,15 +471,20 @@
   }
 
   // ---------- Cloud-Sync über GitHub (privates Repository) ----------
-  // Die Aufgaben liegen als JSON-Datei in einem privaten GitHub-Repository. Die App
-  // spricht direkt mit der GitHub-API (api.github.com erlaubt Zugriffe aus lokalen
-  // HTML-Dateien und von Webseiten). Die Berechtigung ist ein feingranularer Token,
-  // der nur "Contents: Read and write" für genau dieses eine Repo hat: Der Token ist
-  // wie früher der Freigabe-Link das Geheimnis und wird nur auf diesem Gerät im
-  // Browser gespeichert (wenn "merken" angehakt ist). GitHub prüft beim Schreiben
+  // Die Aufgaben liegen als JSON-Datei in Christophs privatem GitHub-Repository.
+  // Repo, Datei und Zweig sind fest im Code (keine Eingabefelder mehr, keine
+  // Verwechselngefahr); eingetragen wird nur noch der Token. Die App spricht
+  // direkt mit der GitHub-API (api.github.com erlaubt Zugriffe aus lokalen
+  // HTML-Dateien und von Webseiten). Die Berechtigung ist ein feingranularer
+  // Token, der nur "Contents: Read and write" für genau dieses eine Repo hat:
+  // Der Token ist das Geheimnis und wird nur auf diesem Gerät im Browser
+  // gespeichert (wenn "merken" angehakt ist). GitHub prüft beim Schreiben
   // über den Datei-Hash (sha), dass kein Gerät still einen anderen Stand überschreibt.
+  var FIXED_REPO = "Christoph787/aufgaben";
+  var FIXED_FILE = "todo-daten.json";
+  var FIXED_BRANCH = "main";
   var CLOUD_KEY = "todo-app-cloud";
-  var cloud = null;               // { token, repo, file, branch }, wenn verbunden
+  var cloud = null;               // { token }, wenn verbunden (Repo/Zweig/Datei fest im Code)
   var cloudTimer = null;
   var lastSync = null;            // Zeitpunkt der letzten erfolgreichen Übertragung
   var cloudFailing = false;        // verhindert Dauer-Toasts bei jedem Auto-Speichern
@@ -497,8 +496,11 @@
       var raw = localStorage.getItem(CLOUD_KEY);
       if (raw) {
         var cfg = JSON.parse(raw);
-        if (cfg && cfg.token && cfg.repo && cfg.file) {
-          cfg.branch = cfg.branch || "main";
+        if (cfg && cfg.token) {
+          // Repo/Zweig/Datei sind fest im Code; alte gespeicherte Werte (z. B. ein
+          // versehentlich falsches Repo) werden automatisch auf die festen Werte
+          // zurückgesetzt, damit kein Gerät ins falsche Repo schreibt.
+          cfg.repo = FIXED_REPO; cfg.file = FIXED_FILE; cfg.branch = FIXED_BRANCH;
           cloud = cfg;
         } else {
           // Veraltete Konfiguration (z. B. alter Lucky-Cloud-Link): weg damit.
@@ -515,19 +517,8 @@
     if (!browserOK) return;
     try { localStorage.removeItem(CLOUD_KEY); } catch (e) {}
   }
-  // Repo-Angaben akzeptieren: "owner/name" oder die Repo-Adresse von github.com.
-  function parseRepoInput(raw) {
-    var s = String(raw || "").trim().replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/\.git$/i, "").replace(/\/+$/, "");
-    var m = s.match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/i);
-    if (m) return m[1] + "/" + m[2];
-    m = s.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
-    return m ? m[1] + "/" + m[2] : null;
-  }
   function cloudLabel() {
-    return cloud ? "github.com/" + cloud.repo : "";
-  }
-  function cloudFileNameOk(name) {
-    return /^[A-Za-z0-9][A-Za-z0-9 _\-.]*\.[A-Za-z0-9]{1,5}$/.test(name);
+    return cloud ? "github.com/" + FIXED_REPO : "";
   }
   // Adresse der Aufgabendatei über die GitHub-API.
   function ghFileUrl() {
@@ -633,7 +624,7 @@
     } else if (e && e.message === "HTTP 403") {
       msg = "Der Token hat keine Rechte: Beim Erstellen muss unter Permissions → Contents \"Read and write\" stehen und das Repo ausgewählt sein";
     } else if (e && e.message === "HTTP 404") {
-      msg = "Repo, Zweig oder Datei nicht gefunden. Prüfe Repo (z. B. dein-name/aufgaben) und Zweig (meist main) im Sync-Dialog";
+      msg = "Aufgaben-Repo nicht gefunden. Prüfe in GitHub, ob das private Repo Christoph787/aufgaben noch existiert";
     } else {
       msg = "Übertragung fehlgeschlagen";
       if (e && e.message) msg += " (" + e.message + ")";
@@ -684,22 +675,11 @@
   async function cloudConnect() {
     var prev = cloud;
     var token = $("cToken").value.trim();
-    var repo = parseRepoInput($("cRepo").value);
-    var file = ($("cFile").value.trim() || "todo-daten.json").replace(/^\/+/, "");
-    var branch = ($("cBranch").value.trim() || "main").replace(/\s+/g, "");
     if (!token) {
       toast("Bitte den GitHub-Token einfügen. Er beginnt mit github_pat_ und kommt aus den GitHub-Einstellungen.");
       return;
     }
-    if (!repo) {
-      toast("Bitte das Repo als dein-name/aufgaben angeben oder die Repo-Adresse von github.com einfügen.");
-      return;
-    }
-    if (!cloudFileNameOk(file)) {
-      toast("Bitte einen schlichten Dateinamen verwenden, z. B. todo-daten.json.");
-      return;
-    }
-    cloud = { token: token, repo: repo, file: file, branch: branch };
+    cloud = { token: token, repo: FIXED_REPO, file: FIXED_FILE, branch: FIXED_BRANCH };
     fileSha = null;
     $("cConnect").textContent = "Verbinde ...";
     $("cConnect").disabled = true;
@@ -1571,9 +1551,6 @@
     // Beim Öffnen gespeicherten Token anzeigen
     if (cloud) {
       $("cToken").value = cloud.token;
-      $("cRepo").value = cloud.repo;
-      $("cFile").value = cloud.file;
-      $("cBranch").value = cloud.branch || "main";
       $("cDisconnect").hidden = false;
     } else {
       $("cDisconnect").hidden = true;
