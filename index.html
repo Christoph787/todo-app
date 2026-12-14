@@ -1476,3 +1476,148 @@
       // anzeigen, nicht den Funktionscode im Knopf zeigen (Bug 30.11.2026).
       b.textContent = (typeof actionLabel === "function") ? actionLabel() : String(actionLabel);
       b.addEventListener("click", function () {
+        var fn = toastAction;   // Aktion VOR dem Schließen sichern: hideToast()
+        hideToast();            // setzt toastAction auf null (zweiter Bug, 30.11.2026)
+        if (fn) fn();
+      });
+      el.appendChild(b);
+    }
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 5000);
+  }
+  function hideToast() { $("toast").classList.remove("show"); toastAction = null; }
+
+  // ---------- Farbschema ----------
+  var theme = "auto";
+  try { theme = localStorage.getItem(THEME_KEY) || "auto"; } catch (e) {}
+  function applyTheme() {
+    var dark = theme === "dark" || (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", dark);
+    $("themeBtn").innerHTML = dark ? "&#9788;" : "&#127769;";   // hell: Sonne, dunkel: Mond-Button
+  }
+  $("themeBtn").addEventListener("click", function () {
+    theme = theme === "auto" ? "light" : (theme === "light" ? "dark" : "auto");
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    applyTheme();
+    var names = { auto: "Automatisch (System)", light: "Hell", dark: "Dunkel" };
+    toast("Farbschema: " + names[theme]);
+  });
+
+  // ---------- Sync-Knopf (Kopfzeile) ----------
+  // Öffnet das kleine Panel mit Sync-Status und den Knöpfen Cloud-Sync / Importieren / Exportieren.
+  // Klick daneben (auf den unsichtbaren Fänger) schließt es wieder.
+  $("syncBtn").addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    var open = !$("syncPanel").hidden;
+    $("syncPanel").hidden = open;
+    $("syncCatch").hidden = open;
+    $("syncBtn").setAttribute("aria-expanded", String(!open));
+    if (!open) setStatus();   // Statuszeile beim Öffnen auffrischen
+  });
+  $("syncCatch").addEventListener("click", function () {
+    $("syncPanel").hidden = true;
+    $("syncCatch").hidden = true;
+    $("syncBtn").setAttribute("aria-expanded", "false");
+  });
+
+  // ---------- Routinen-Spawn-Knöpfe (Kopfzeile) ----------
+  // 🐓/🦉 links neben dem Sync-Knopf: blenden den Morgen-/Abendroutine-Block in
+  // "Mein Tag" ein bzw. aus. Gemerkt pro Gerät, damit jedes Gerät seine eigene
+  // Ansicht hat. Die Knöpfe zeigen ihren Zustand über aria-pressed und Farbe.
+  function paintRoutineBtns() {
+    var map = { morgen: "morgenBtn", abend: "abendBtn" };
+    ["morgen", "abend"].forEach(function (k) {
+      var b = $(map[k]);
+      b.setAttribute("aria-pressed", String(routineVisible[k]));
+      b.classList.toggle("on", routineVisible[k]);
+    });
+  }
+  function toggleRoutineVisible(id) {
+    routineVisible[id] = !routineVisible[id];
+    try { localStorage.setItem(ROUTINE_VIS_KEY, JSON.stringify(routineVisible)); } catch (e) {}
+    if (routineVisible[id]) {
+      // Frisch gespawnter Block klappt direkt auf ...
+      routineOpen[id] = true;
+      // ... und die Routinen leben in "Mein Tag": beim Spawn dorthin wechseln.
+      // (Sonst hätte der Knopf aus einer Kategorie-Ansicht heraus keine sichtbare
+      // Wirkung und wirkt kaputt, 30.11.2026 gemeldet.)
+      if (currentList !== "tag") {
+        currentList = "tag";
+        editId = null;
+        try { localStorage.setItem(LIST_KEY, currentList); } catch (e) {}
+      }
+    }
+    render();
+  }
+  $("morgenBtn").addEventListener("click", function () { toggleRoutineVisible("morgen"); });
+  $("abendBtn").addEventListener("click", function () { toggleRoutineVisible("abend"); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { if (theme === "auto") applyTheme(); });
+
+  // ---------- Events ----------
+  $("addForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var input = $("newTask");
+    var title = input.value.trim();
+    if (!title) return;
+    var target = $("newList").value || "privat";
+    try { localStorage.setItem(LASTADD_KEY, target); } catch (e) {}
+    addTask(title, target, currentList === "tag");
+    input.value = "";
+    input.focus();
+  });
+  $("clearDone").addEventListener("click", clearDone);
+  $("cloudBtn").addEventListener("click", function () {
+    // Beim Öffnen gespeicherten Token anzeigen
+    if (cloud) {
+      $("cToken").value = cloud.token;
+      $("cRepo").value = cloud.repo;
+      $("cFile").value = cloud.file;
+      $("cBranch").value = cloud.branch || "main";
+      $("cDisconnect").hidden = false;
+    } else {
+      $("cDisconnect").hidden = true;
+    }
+    $("cloudDialog").hidden = false;
+    try { $("cToken").focus(); } catch (e) {}
+  });
+  $("cClose").addEventListener("click", function () { $("cloudDialog").hidden = true; });
+  $("cConnect").addEventListener("click", cloudConnect);
+  $("cDisconnect").addEventListener("click", function () {
+    cloud = null; lastSync = null; clearCloudConfig();
+    $("cloudDialog").hidden = true;
+    setStatus();
+    toast("Cloud-Verbindung getrennt.");
+  });
+  $("importBtn").addEventListener("click", importFile);
+  $("exportBtn").addEventListener("click", exportFile);
+
+  // ---------- Start ----------
+  try { currentList = localStorage.getItem(LIST_KEY) || "tag"; } catch (e) {}
+  // Gemerkter Spawn-Zustand der Routinen-Blöcke (pro Gerät).
+  try {
+    var visRaw = localStorage.getItem(ROUTINE_VIS_KEY);
+    if (visRaw) {
+      var vis = JSON.parse(visRaw);
+      if (vis && typeof vis === "object") {
+        if (typeof vis.morgen === "boolean") routineVisible.morgen = vis.morgen;
+        if (typeof vis.abend === "boolean") routineVisible.abend = vis.abend;
+      }
+    }
+  } catch (e) {}
+  var listOk = false;
+  for (var li = 0; li < LISTS.length; li++) if (LISTS[li].id === currentList) listOk = true;
+  if (!listOk) currentList = "tag";
+  loadInitial();
+  loadCloudConfig();
+  if (cloud) {
+    // Automatisch Cloud-Stand holen; läuft im Hintergrund.
+    cloudPull(false);
+  }
+  applyTheme();
+  setStatus();
+  render();
+})();
+</script>
+</body>
+</html>
