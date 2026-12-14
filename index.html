@@ -1,0 +1,1478 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>Meine Aufgaben</title>
+<style>
+  :root {
+    --bg: #f2f4f7;
+    --card: #ffffff;
+    --text: #171a1f;
+    --muted: #6a7280;
+    --border: #e2e5ea;
+    --accent: #2563eb;
+    --accent-soft: #eaf0ff;
+    --danger: #d92d20;
+    --ok: #17a34a;
+    --amber: #d97706;
+    --blue: #2563eb;
+    --shadow: 0 1px 2px rgba(16,24,40,.07), 0 1px 3px rgba(16,24,40,.08);
+  }
+  html.dark {
+    --bg: #0f1216;
+    --card: #191e25;
+    --text: #e7eaee;
+    --muted: #98a1ad;
+    --border: #2a313b;
+    --accent: #4c8dff;
+    --accent-soft: #1c2740;
+    --danger: #f26d60;
+    --ok: #46c078;
+    --amber: #f5a623;
+    --blue: #5a95ff;
+    --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 16px;
+    transition: background-color .25s ease, color .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 16px 16px 32px 16px;
+  }
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 2px 14px 2px;
+  }
+  h1 { font-size: 1.45rem; margin: 0; letter-spacing: -0.02em; }
+  .top-actions { display: flex; align-items: center; gap: 10px; position: relative; }
+  .synccatch { position: fixed; inset: 0; z-index: 35; }
+  .syncpanel {
+    position: absolute; right: 0; top: calc(100% + 10px); z-index: 40;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: var(--shadow); padding: 14px; min-width: 280px; max-width: min(92vw, 400px);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .syncpanel .status { font-size: .8rem; color: var(--muted); line-height: 1.4; }
+  .syncpanel .status b { color: var(--text); font-weight: 600; }
+  .syncpanel .btns2 { display: flex; gap: 6px; flex-wrap: wrap; }
+  .syncpanel .btns2 button {
+    font-size: .8rem; font-weight: 600; padding: 8px 12px; border-radius: 10px; cursor: pointer; font-family: inherit;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .syncpanel .btns2 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  /* Wichtig: display:flex in der Klasse würde das hidden-Attribut überdecken,
+     deshalb versteckt das Panel explizit diese Regel (29.11.2026, Bugfix). */
+  .syncpanel[hidden] { display: none; }
+  .iconbtn {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; width: 38px; height: 38px; font-size: 1rem; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .iconbtn.on { border-color: var(--accent); background: var(--accent-soft); }
+  @media (max-width: 480px) {
+    .top-actions { gap: 7px; }
+    .iconbtn { width: 36px; height: 36px; font-size: .95rem; }
+  }
+  .addbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; gap: 8px; padding: 8px 0 12px 0;
+    background: linear-gradient(var(--bg) 82%, transparent);
+  }
+  .addbar input {
+    flex: 1; font-size: 1rem; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    box-shadow: var(--shadow); min-width: 0;
+  }
+  .addbar input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .addbar select {
+    flex: 0 0 auto; font-size: .92rem; padding: 12px 8px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    box-shadow: var(--shadow); font-family: inherit; cursor: pointer;
+  }
+  .addbar button {
+    font-size: .95rem; font-weight: 600; padding: 0 16px; border-radius: 12px;
+    border: none; background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--border); background: var(--card); color: var(--muted);
+    border-radius: 999px; padding: 6px 13px; font-size: .88rem; cursor: pointer; font-weight: 500;
+  }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .chip b { font-weight: 700; margin-left: 4px; }
+  ul#list { list-style: none; margin: 0; padding: 0; }
+  .taskrow {
+    display: flex; align-items: flex-start; gap: 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; margin-bottom: 8px; cursor: pointer;
+    box-shadow: var(--shadow); transition: opacity .2s ease;
+  }
+  .taskrow:active { transform: scale(.995); }
+  .check { position: relative; flex: 0 0 auto; width: 24px; height: 24px; margin-top: 1px; }
+  .check input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .check .box {
+    display: block; width: 22px; height: 22px; border-radius: 7px;
+    border: 2px solid var(--border); background: transparent; transition: all .15s ease;
+  }
+  .check input:checked + .box {
+    background: var(--ok); border-color: var(--ok);
+  }
+  .check input:checked + .box::after {
+    content: ""; position: absolute; left: 7px; top: 3px; width: 6px; height: 12px;
+    border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+  }
+  .check input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .t-body { flex: 1; min-width: 0; }
+  .t-title { font-size: 1rem; line-height: 1.35; overflow-wrap: break-word; }
+  .done .t-title { text-decoration: line-through; color: var(--muted); }
+  .t-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; flex-wrap: wrap; }
+  .tagbtn {
+    background: none; border: none; cursor: pointer; font-size: 1.25rem; line-height: 1;
+    color: var(--border); padding: 4px 2px; flex: 0 0 auto; align-self: flex-start;
+  }
+  .tagbtn.on { color: var(--amber); }
+  .mv { display: flex; flex-direction: column; gap: 1px; flex: 0 0 auto; align-self: center; }
+  .mv button {
+    background: none; border: none; color: var(--muted); cursor: pointer; font-family: inherit;
+    font-size: .68rem; line-height: 1; padding: 5px 8px; border-radius: 7px;
+  }
+  .mv button:hover, .mv button:focus-visible { background: var(--accent-soft); color: var(--accent); }
+  .subcount {
+    font-size: .78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .listchip {
+    font-size: .78rem; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+  }
+  .empty {
+    text-align: center; color: var(--muted); padding: 44px 12px; font-size: .98rem;
+    background: var(--card); border: 1px dashed var(--border); border-radius: 14px;
+  }
+  .cleardone {
+    margin: 4px 2px 10px 2px; background: none; border: none; color: var(--muted);
+    font-size: .85rem; text-decoration: underline; cursor: pointer; padding: 0;
+  }
+  /* Editor */
+  .editor { width: 100%; background: var(--card); border: 1px solid var(--accent); border-radius: 14px; padding: 14px; margin-bottom: 8px; box-shadow: var(--shadow); }
+  .editor .row1 { display: flex; gap: 8px; margin-bottom: 10px; }
+  .editor input[type="text"] {
+    flex: 1; font-size: 1rem; padding: 10px 12px; border-radius: 10px; min-width: 0;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .editor input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .editor label { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin: 0 0 4px 0; }
+  .editor .listwrap { margin-bottom: 14px; }
+  .editor .btns button {
+    font-size: .85rem; padding: 9px 4px; border-radius: 10px; cursor: pointer; font-weight: 600;
+    border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-family: inherit;
+  }
+  .editor select, .subrow input[type="text"] {
+    font-size: .95rem; padding: 9px 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: inherit;
+  }
+  .editor select { width: 100%; cursor: pointer; }
+  .daybtn {
+    font-size: .85rem; font-weight: 600; padding: 9px 12px; border-radius: 10px; cursor: pointer; font-family: inherit;
+    border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px;
+  }
+  .daybtn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .subs { margin: 0 0 14px 0; }
+  .subrow { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+  .subrow input[type="text"] { flex: 1; min-width: 0; font-size: .92rem; padding: 8px 10px; }
+  .subrow .subdel { background: none; border: none; color: var(--muted); font-size: 1.05rem; cursor: pointer; padding: 2px 6px; }
+  .subadd { display: flex; gap: 7px; margin-top: 4px; }
+  .subadd input {
+    flex: 1; font-size: .92rem; padding: 9px 11px; border-radius: 10px; min-width: 0;
+    border: 1px dashed var(--border); background: var(--bg); color: var(--text); font-family: inherit;
+  }
+  .subadd button {
+    font-size: .85rem; font-weight: 600; padding: 0 14px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: inherit;
+  }
+  .editor .btns { display: flex; gap: 8px; align-items: center; }
+  .editor .btns .save { background: var(--accent); color: #fff; border-color: var(--accent); flex: 0 0 auto; padding: 10px 18px; }
+  .editor .btns .cancel { background: var(--card); color: var(--text); }
+  .editor .btns .del { margin-left: auto; background: none; color: var(--danger); border-color: transparent; }
+  /* Routinen (Mein Tag): Morgen-/Abendroutine als einklappbare Blöcke */
+  .routine {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; margin-bottom: 8px; list-style: none; box-shadow: var(--shadow);
+  }
+  .routine.now { border-color: var(--accent); }
+  .rhead { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .rhead .rstar { font-size: 1.1rem; flex: 0 0 auto; }
+  .rhead .rlabel { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: break-word; }
+  .rprog { font-size: .78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); flex: 0 0 auto; }
+  .redit { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 4px; border-radius: 8px; flex: 0 0 auto; font-family: inherit; }
+  .redit:hover, .redit:focus-visible { color: var(--accent); background: var(--accent-soft); }
+  .rsteps { margin-top: 10px; display: flex; flex-direction: column; gap: 9px; }
+  .rstep { display: flex; align-items: center; gap: 10px; }
+  .rstep .check { margin-top: 0; }
+  .rstep-title { font-size: .95rem; line-height: 1.35; overflow-wrap: break-word; }
+  .rhint { color: var(--muted); font-size: .85rem; line-height: 1.4; }
+  .reditor { display: flex; flex-direction: column; gap: 12px; }
+  .reditor input[type="text"] {
+    flex: 1; font-size: 1rem; padding: 10px 12px; border-radius: 10px; min-width: 0;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: inherit;
+  }
+  .reditor input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .reditor label { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin: 0 0 4px 0; }
+  .reditor .btns { display: flex; gap: 8px; align-items: center; }
+  .reditor .btns button {
+    font-size: .85rem; padding: 9px 4px; border-radius: 10px; cursor: pointer; font-weight: 600;
+    border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-family: inherit;
+  }
+  .reditor .btns .save { background: var(--accent); color: #fff; border-color: var(--accent); flex: 0 0 auto; padding: 10px 18px; }
+  .reditor .btns .cancel { background: var(--card); color: var(--text); }
+  /* Dialog (Cloud-Sync) */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .overlay[hidden] { display: none; }
+  .dialog {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.3); max-width: 440px; width: 100%; padding: 20px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .dialog h2 { margin: 0 0 14px 0; font-size: 1.15rem; }
+  .dialog label { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin: 0 0 4px 0; }
+  .dialog input[type="text"], .dialog input[type="password"] {
+    width: 100%; font-size: .95rem; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); margin-bottom: 12px;
+  }
+  .dialog input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dialog .checkline { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--text); margin: 2px 0 10px 0; font-weight: 500; }
+  .dialog .checkline input { width: 17px; height: 17px; }
+  .dialog .hint { font-size: .78rem; color: var(--muted); line-height: 1.45; margin: 0 0 14px 0; }
+  .dialog .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dialog .btns button {
+    font-size: .9rem; font-weight: 600; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-family: inherit;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .dialog .btns .save { background: var(--accent); color: #fff; border-color: var(--accent); flex: 1 1 auto; }
+  .dialog .btns .del { background: none; border: none; color: var(--danger); }
+  /* Toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: 12px;
+    font-size: .88rem; display: flex; gap: 14px; align-items: center; z-index: 50;
+    opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
+    max-width: min(92vw, 480px); box-shadow: 0 6px 24px rgba(0,0,0,.25);
+  }
+  #toast.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+  #toast button { background: none; border: none; color: var(--accent); font-weight: 700; font-size: .88rem; cursor: pointer; }
+  html.dark #toast button { color: #8ab2ff; }
+</style>
+</head>
+<body>
+<script type="application/json" id="appdata">{"version":1,"savedAt":null,"tasks":[]}</script>
+<main>
+  <header class="top">
+    <h1>Meine Aufgaben</h1>
+    <div class="top-actions">
+      <button class="iconbtn" id="morgenBtn" title="Morgenroutine ein-/ausblenden" aria-label="Morgenroutine ein-/ausblenden" aria-pressed="false">&#128019;</button>
+      <button class="iconbtn" id="abendBtn" title="Abendroutine ein-/ausblenden" aria-label="Abendroutine ein-/ausblenden" aria-pressed="false">&#129417;</button>
+      <button class="iconbtn" id="syncBtn" title="Sync-Status und Einstellungen" aria-label="Sync-Status und Einstellungen" aria-haspopup="true" aria-expanded="false">&#128260;</button>
+      <button class="iconbtn" id="themeBtn" title="Farbschema wechseln" aria-label="Farbschema wechseln">&#127769;</button>
+      <div class="synccatch" id="syncCatch" hidden></div>
+      <div class="syncpanel" id="syncPanel" hidden>
+        <span class="status" id="fileStatus"></span>
+        <span class="btns2">
+          <button class="primary" id="cloudBtn">Cloud-Sync</button>
+          <button id="importBtn">Importieren</button>
+          <button id="exportBtn">Exportieren</button>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <form class="addbar" id="addForm" autocomplete="off">
+    <select id="newList" aria-label="Liste für neue Aufgaben"></select>
+    <input id="newTask" type="text" placeholder="Neue Aufgabe, dann Enter" aria-label="Neue Aufgabe" maxlength="300">
+    <button type="submit" aria-label="Aufgabe hinzufügen">+</button>
+  </form>
+
+  <nav class="filters" id="filters" aria-label="Filter"></nav>
+  <button class="cleardone" id="clearDone" hidden>Alle erledigten Aufgaben löschen</button>
+
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden></div>
+</main>
+
+<div id="toast" role="status"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<div class="overlay" id="cloudDialog" hidden>
+  <div class="dialog" role="dialog" aria-labelledby="cloudTitle">
+    <h2 id="cloudTitle">Mit GitHub synchronisieren</h2>
+    <label for="cToken">GitHub-Token (feingranular, beginnt mit github_pat_)</label>
+    <input type="password" id="cToken" placeholder="github_pat_..." autocomplete="off">
+    <label for="cRepo">Repo (dein-name/aufgaben oder die GitHub-Adresse)</label>
+    <input type="text" id="cRepo" placeholder="dein-name/aufgaben" autocomplete="off">
+    <label for="cFile">Dateiname im Repo</label>
+    <input type="text" id="cFile" value="todo-daten.json" autocomplete="off">
+    <label for="cBranch">Zweig im Repo (Standard main)</label>
+    <input type="text" id="cBranch" value="main" autocomplete="off">
+    <label class="checkline"><input type="checkbox" id="cRemember" checked> Token auf diesem Gerät merken</label>
+    <div class="hint">So geht's: Erstelle auf github.com ein privates Repository, z. B. aufgaben. Dann in den Einstellungen (oben rechts dein Profilbild → Settings → Developer settings → Personal access tokens → Fine-grained tokens) einen Token erstellen: Token name frei, Expiration beliebig (auch "No expiration" möglich), Repository access → "Only select repositories" → dein Repo auswählen, Permissions → Repository permissions → Contents auf "Read and write" setzen, alles andere bleibt leer. Den Token hier einfügen. Er ist die einzige Berechtigung und gilt nur für dieses eine Repo: Behandle ihn wie ein Passwort, du kannst ihn in GitHub jederzeit löschen. Die Aufgaben liegen als todo-daten.json im privaten Repo, lesbar nur für dich. Zugangsdaten und Passwörter speichert die App nirgendwo, außer dem Token in diesem Browser, wenn "merken" angehakt ist. Die App selbst speicherst du wie bisher lokal auf deinen Geräten.</div>
+    <div class="btns">
+      <button class="save" id="cConnect">Verbinden</button>
+      <button id="cClose">Schließen</button>
+      <button class="del" id="cDisconnect" hidden>Verbindung trennen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Zustand ----------
+  var STORAGE_KEY = "todo-app-tasks-v1";
+  var THEME_KEY = "todo-app-theme";
+  var tasks = [];
+  var currentList = "tag";        // tag | privat | joribeere | schule | pikachus
+  var editId = null;              // id der gerade bearbeiteten Aufgabe
+  var LIST_KEY = "todo-app-list";
+  var LASTADD_KEY = "todo-app-lastadd";
+  // Feste Listen: zuerst "Mein Tag" (Sammelansicht der vorgemerkten Aufgaben), dann die vier Kategorien.
+  var LISTS = [
+    { id: "tag", label: "Mein Tag" },
+    { id: "privat", label: "Privat" },
+    { id: "joribeere", label: "Joris" },   // interne Kennung bleibt "joribeere" (Datenkompatibilität), nur die Anzeige heißt "Joris"
+    { id: "schule", label: "Schule" },
+    { id: "pikachus", label: "Pikachus" }
+  ];
+  function listLabel(id) {
+    for (var i = 0; i < LISTS.length; i++) if (LISTS[i].id === id) return LISTS[i].label;
+    return id;
+  }
+  function isCategory(id) { return id !== "tag"; }
+  function validList(id) {
+    for (var i = 0; i < LISTS.length; i++) if (LISTS[i].id === id && id !== "tag") return true;
+    return false;
+  }
+  var pendingUndo = null;         // für "Rückgängig" nach Löschen
+
+  // Routinen (Morgen/Abend): feste Blöcke in "Mein Tag", KEINE normalen Aufgaben.
+  // Abhaken gilt pro Kalendertag (lastDone = "YYYY-MM-DD") und setzt sich beim
+  // Tageswechsel von selbst zurück, es wird nie etwas neu erzeugt ("respawnt").
+  var routines = null;            // { morgen: {id,label,steps[]}, abend: {id,label,steps[]} }
+  var routineEdit = null;         // "morgen" | "abend", solange der Schritt-Editor offen ist
+  var routineOpen = { morgen: null, abend: null };  // null = automatisch je nach Uhrzeit
+  // Sichtbarkeit der Routinen-Blöcke: Spawn-Knöpfe in der Kopfzeile schalten sie
+  // ein/aus; gemerkt wird pro Gerät in localStorage (nicht mitgesynct).
+  var ROUTINE_VIS_KEY = "todo-app-routine-vis";
+  var routineVisible = { morgen: false, abend: false };
+
+  // ---------- Kleine Helfer ----------
+  function $(id) { return document.getElementById(id); }
+  function uid() {
+    try { return crypto.randomUUID(); }
+    catch (e) { return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  // ---------- Routinen: Datumshelfer ----------
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  // Welche Routine passt zur Uhrzeit? Morgens (5-11 Uhr) die Morgenroutine,
+  // abends (ab 17 Uhr) die Abendroutine, dazwischen keine.
+  function routineWindow() {
+    var h = new Date().getHours();
+    if (h >= 5 && h < 11) return "morgen";
+    if (h >= 17) return "abend";
+    return null;
+  }
+  function defaultRoutines() {
+    return {
+      morgen: { id: "morgen", label: "Morgenroutine", steps: [] },
+      abend: { id: "abend", label: "Abendroutine", steps: [] }
+    };
+  }
+  function sanitizeRoutines(r) {
+    var out = defaultRoutines();
+    if (!r || typeof r !== "object") return out;
+    ["morgen", "abend"].forEach(function (k) {
+      if (!r[k] || typeof r[k] !== "object") return;
+      if (typeof r[k].label === "string" && r[k].label.trim()) out[k].label = r[k].label.trim();
+      if (!Array.isArray(r[k].steps)) return;
+      var st = [];
+      for (var i = 0; i < r[k].steps.length && st.length < 50; i++) {
+        var s = r[k].steps[i] || {};
+        if (typeof s.title !== "string" || !s.title.trim()) continue;
+        st.push({
+          id: (typeof s.id === "string" && s.id) ? s.id : uid(),
+          title: s.title.trim(),
+          lastDone: (typeof s.lastDone === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.lastDone)) ? s.lastDone : null
+        });
+      }
+      out[k].steps = st;
+    });
+    return out;
+  }
+
+  // ---------- Speichern (Browser) ----------
+  var browserOK = true;
+  try { localStorage.setItem("todo-app-test", "1"); localStorage.removeItem("todo-app-test"); }
+  catch (e) { browserOK = false; }
+
+  function loadLocalObject() {
+    if (!browserOK) return null;
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (data && Array.isArray(data.tasks)) return data;
+    } catch (e) { /* kaputtes JSON ignorieren */ }
+    return null;
+  }
+  function saveToBrowser(savedAt) {
+    if (!browserOK) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: 1, savedAt: savedAt || new Date().toISOString(), tasks: tasks, routines: routines
+      }));
+    } catch (e) { /* Speicher voll oder blockiert */ }
+  }
+
+  // ---------- In sich selbst speichern (eine einzige HTML-Datei) ----------
+  // Der Datenstand steckt im <script id="appdata">-Block oben im Dokument.
+  // Beim Start gilt: was zuletzt gespeichert wurde (Browser oder Datei), gewinnt.
+  function readEmbedded() {
+    var el = $("appdata");
+    if (!el || !el.textContent || !el.textContent.trim()) return null;
+    try {
+      var d = JSON.parse(el.textContent);
+      if (d && Array.isArray(d.tasks)) return d;
+    } catch (e) { /* kaputtes JSON ignorieren */ }
+    return null;
+  }
+  function loadInitial() {
+    var local = loadLocalObject();
+    var emb = readEmbedded();
+    // Eine frische Datei hat savedAt null, sie zählt nicht als Datenstand.
+    var embOK = emb && emb.savedAt;
+    var useEmb = embOK && (!local || !local.savedAt || emb.savedAt > local.savedAt);
+    var src = useEmb ? emb : (local || { tasks: [] });
+    tasks = sanitize(src.tasks || []);
+    routines = sanitizeRoutines(src.routines);
+    if (useEmb) saveToBrowser(emb.savedAt);
+  }
+  function exportObject() {
+    return { version: 1, savedAt: new Date().toISOString(), tasks: tasks, routines: routines };
+  }
+
+  // ---------- Cloud-Sync über GitHub (privates Repository) ----------
+  // Die Aufgaben liegen als JSON-Datei in einem privaten GitHub-Repository. Die App
+  // spricht direkt mit der GitHub-API (api.github.com erlaubt Zugriffe aus lokalen
+  // HTML-Dateien und von Webseiten). Die Berechtigung ist ein feingranularer Token,
+  // der nur "Contents: Read and write" für genau dieses eine Repo hat: Der Token ist
+  // wie früher der Freigabe-Link das Geheimnis und wird nur auf diesem Gerät im
+  // Browser gespeichert (wenn "merken" angehakt ist). GitHub prüft beim Schreiben
+  // über den Datei-Hash (sha), dass kein Gerät still einen anderen Stand überschreibt.
+  var CLOUD_KEY = "todo-app-cloud";
+  var cloud = null;               // { token, repo, file, branch }, wenn verbunden
+  var cloudTimer = null;
+  var lastSync = null;            // Zeitpunkt der letzten erfolgreichen Übertragung
+  var cloudFailing = false;        // verhindert Dauer-Toasts bei jedem Auto-Speichern
+  var fileSha = null;             // Hash der Datei im Repo (für die Konfliktprüfung)
+
+  function loadCloudConfig() {
+    if (!browserOK) return;
+    try {
+      var raw = localStorage.getItem(CLOUD_KEY);
+      if (raw) {
+        var cfg = JSON.parse(raw);
+        if (cfg && cfg.token && cfg.repo && cfg.file) {
+          cfg.branch = cfg.branch || "main";
+          cloud = cfg;
+        } else {
+          // Veraltete Konfiguration (z. B. alter Lucky-Cloud-Link): weg damit.
+          try { localStorage.removeItem(CLOUD_KEY); } catch (e2) {}
+        }
+      }
+    } catch (e) { /* ignorieren */ }
+  }
+  function saveCloudConfig() {
+    if (!browserOK) return;
+    try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); } catch (e) {}
+  }
+  function clearCloudConfig() {
+    if (!browserOK) return;
+    try { localStorage.removeItem(CLOUD_KEY); } catch (e) {}
+  }
+  // Repo-Angaben akzeptieren: "owner/name" oder die Repo-Adresse von github.com.
+  function parseRepoInput(raw) {
+    var s = String(raw || "").trim().replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+    var m = s.match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/i);
+    if (m) return m[1] + "/" + m[2];
+    m = s.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
+    return m ? m[1] + "/" + m[2] : null;
+  }
+  function cloudLabel() {
+    return cloud ? "github.com/" + cloud.repo : "";
+  }
+  function cloudFileNameOk(name) {
+    return /^[A-Za-z0-9][A-Za-z0-9 _\-.]*\.[A-Za-z0-9]{1,5}$/.test(name);
+  }
+  // Adresse der Aufgabendatei über die GitHub-API.
+  function ghFileUrl() {
+    return "https://api.github.com/repos/" + cloud.repo + "/contents/" + encodeURIComponent(cloud.file);
+  }
+  function ghHeaders(extra) {
+    var h = {
+      "Authorization": "Bearer " + cloud.token,
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    };
+    if (extra) for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  // UTF-8-sichere Base64-Umwandlung (auch Umlaute und Emojis).
+  function utf8ToBase64(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function base64ToUtf8(b64) {
+    var bin = atob(String(b64 || "").replace(/\s+/g, ""));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  // Datei aus dem Repo lesen. Rückgabe null, wenn sie noch nicht existiert.
+  async function ghRead() {
+    var res = await fetch(ghFileUrl() + "?ref=" + encodeURIComponent(cloud.branch), { headers: ghHeaders() });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    var info = await res.json();
+    if (!info || info.type !== "file" || info.encoding !== "base64") throw new Error("BadResponse");
+    fileSha = info.sha;
+    return { sha: info.sha, text: base64ToUtf8(info.content || "") };
+  }
+  // Schreib-Anfrage an GitHub. sha = Hash der vorhandenen Datei (null beim ersten Anlegen).
+  async function ghWrite(sha) {
+    var body = {
+      message: "To-do-App Sync",
+      branch: cloud.branch,
+      content: utf8ToBase64(JSON.stringify(exportObject()))
+    };
+    if (sha) body.sha = sha;
+    return await fetch(ghFileUrl(), {
+      method: "PUT",
+      headers: ghHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body)
+    });
+  }
+  async function cloudPush(notify) {
+    if (!cloud) return false;
+    try {
+      var res = await ghWrite(fileSha);
+      var adoptedRemote = false;
+      if (res.status === 422) {
+        // Hash passt nicht: Ein anderes Gerät hat inzwischen geschrieben (oder der
+        // Hash ist noch unbekannt). Frischen Stand holen und vergleichen.
+        var fresh = await ghRead();
+        if (!fresh) {
+          res = await ghWrite(null);
+        } else {
+          var remote = null;
+          try { remote = JSON.parse(fresh.text); } catch (e) { remote = null; }
+          var remoteSaved = remote && remote.savedAt;
+          var local = loadLocalObject();
+          var localSaved = local && local.savedAt;
+          if (remote && Array.isArray(remote.tasks) && remoteSaved && (!localSaved || remoteSaved >= localSaved)) {
+            // Der Stand im Repo ist neuer: übernehmen (wie beim Verbinden), nichts schreiben.
+            tasks = sanitize(remote.tasks);
+            routines = sanitizeRoutines(remote.routines);
+            saveToBrowser(remoteSaved);
+            fileSha = fresh.sha;
+            adoptedRemote = true;
+            render();
+          } else {
+            res = await ghWrite(fresh.sha);
+          }
+        }
+      }
+      if (!adoptedRemote) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var info = await res.json();
+        if (info && info.content && info.content.sha) fileSha = info.content.sha;
+      }
+      lastSync = new Date(); cloudFailing = false; setStatus();
+      if (notify) toast(adoptedRemote ? "GitHub hatte neuere Aufgaben, sie wurden übernommen." : "Zu GitHub übertragen.");
+      return true;
+    } catch (e) { cloudFailed(e); return false; }
+  }
+  function scheduleCloudSave() {
+    if (!cloud) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(function () { cloudPush(false); }, 900);
+  }
+  function cloudFailed(e) {
+    var msg;
+    if (e instanceof TypeError || (e && e.name === "TypeError")) {
+      msg = "GitHub nicht erreichbar (offline?)";
+    } else if (e && e.message === "HTTP 401") {
+      msg = "Der Token ist ungültig oder abgelaufen. Erstelle in den GitHub-Einstellungen (Developer settings → Fine-grained tokens) einen neuen und trage ihn im Sync-Dialog ein";
+    } else if (e && e.message === "HTTP 403") {
+      msg = "Der Token hat keine Rechte: Beim Erstellen muss unter Permissions → Contents \"Read and write\" stehen und das Repo ausgewählt sein";
+    } else if (e && e.message === "HTTP 404") {
+      msg = "Repo, Zweig oder Datei nicht gefunden. Prüfe Repo (z. B. dein-name/aufgaben) und Zweig (meist main) im Sync-Dialog";
+    } else {
+      msg = "Übertragung fehlgeschlagen";
+      if (e && e.message) msg += " (" + e.message + ")";
+    }
+    if (!cloudFailing) toast("Synchronisieren fehlgeschlagen: " + msg + ". Deine Änderungen sind hier lokal sicher.");
+    cloudFailing = true;
+    setStatus();
+  }
+  // Holt den Stand aus dem Repo und gleicht ihn mit dem Gerät ab. Wer zuletzt speicherte, gewinnt.
+  async function cloudPull(interactive) {
+    try {
+      var got = await ghRead();
+      if (!got) {
+        // Noch keine Datei im Repo: aktuellen Bestand als Start anlegen.
+        if (await cloudPush(false)) {
+          lastSync = new Date(); setStatus();
+          if (interactive) toast("Verbunden. Deine Aufgaben liegen jetzt auf GitHub.");
+          return true;
+        }
+        return false;
+      }
+      var data;
+      try { data = JSON.parse(got.text); } catch (e) { data = null; }
+      if (!data || !Array.isArray(data.tasks)) {
+        if (interactive) toast("Die Datei im Repo enthält keine Aufgabenliste.");
+        return false;
+      }
+      var local = loadLocalObject();
+      var localSaved = local && local.savedAt;
+      var cloudSaved = data.savedAt;
+      if (cloudSaved && (!localSaved || cloudSaved >= localSaved)) {
+        tasks = sanitize(data.tasks);
+        routines = sanitizeRoutines(data.routines);
+        saveToBrowser(cloudSaved);
+        render();
+      } else {
+        // Auf diesem Gerät liegt Neueres (z. B. offline gearbeitet): ins Repo schieben.
+        await cloudPush(false);
+      }
+      lastSync = new Date(); cloudFailing = false; setStatus();
+      if (interactive) toast("Verbunden.");
+      return true;
+    } catch (e) {
+      cloudFailed(e);
+      return false;
+    }
+  }
+  async function cloudConnect() {
+    var prev = cloud;
+    var token = $("cToken").value.trim();
+    var repo = parseRepoInput($("cRepo").value);
+    var file = ($("cFile").value.trim() || "todo-daten.json").replace(/^\/+/, "");
+    var branch = ($("cBranch").value.trim() || "main").replace(/\s+/g, "");
+    if (!token) {
+      toast("Bitte den GitHub-Token einfügen. Er beginnt mit github_pat_ und kommt aus den GitHub-Einstellungen.");
+      return;
+    }
+    if (!repo) {
+      toast("Bitte das Repo als dein-name/aufgaben angeben oder die Repo-Adresse von github.com einfügen.");
+      return;
+    }
+    if (!cloudFileNameOk(file)) {
+      toast("Bitte einen schlichten Dateinamen verwenden, z. B. todo-daten.json.");
+      return;
+    }
+    cloud = { token: token, repo: repo, file: file, branch: branch };
+    fileSha = null;
+    $("cConnect").textContent = "Verbinde ...";
+    $("cConnect").disabled = true;
+    var ok = await cloudPull(true);
+    $("cConnect").textContent = "Verbinden";
+    $("cConnect").disabled = false;
+    if (!ok) {
+      cloud = prev || null;
+      fileSha = null;
+      return;
+    }
+    if ($("cRemember") && $("cRemember").checked) saveCloudConfig(); else clearCloudConfig();
+    $("cloudDialog").hidden = true;
+    setStatus();
+  }
+
+  function sanitizeSubtasks(arr) {
+    var out = [];
+    if (!Array.isArray(arr)) return out;
+    for (var i = 0; i < arr.length && out.length < 50; i++) {
+      var s = arr[i] || {};
+      if (typeof s.title !== "string") continue;
+      var title = s.title.trim();
+      if (!title) continue;
+      out.push({
+        id: (typeof s.id === "string" && s.id) ? s.id : uid(),
+        title: title,
+        done: !!s.done
+      });
+    }
+    return out;
+  }
+  function sanitize(list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i] || {};
+      if (typeof t.title !== "string") continue;
+      var title = t.title.trim();
+      if (!title) continue;
+      var listId = (validList(t.list)) ? t.list : "privat";
+      out.push({
+        id: (typeof t.id === "string" && t.id) ? t.id : uid(),
+        title: title,
+        list: listId,
+        myDay: !!t.myDay,
+        subtasks: sanitizeSubtasks(t.subtasks),
+        order: (typeof t.order === "number" && isFinite(t.order)) ? t.order : out.length,
+        done: !!t.done,
+        createdAt: t.createdAt || new Date().toISOString(),
+        doneAt: t.doneAt || (t.done ? new Date().toISOString() : null)
+      });
+    }
+    return out;
+  }
+
+  // ---------- Import / Export ----------
+  function importFile() { $("importFile").click(); }
+  $("importFile").addEventListener("change", function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        var imported = (data && Array.isArray(data.tasks)) ? sanitize(data.tasks) : null;
+        if (!imported) { toast("Keine Aufgaben in dieser Datei gefunden."); return; }
+        if (tasks.length > 0 && !confirm(imported.length + " Aufgaben aus der Datei übernehmen? Deine aktuellen Aufgaben werden ersetzt.")) return;
+        tasks = imported;
+        routines = sanitizeRoutines(data.routines);
+        afterChange();
+        toast(imported.length + " Aufgaben importiert.");
+      } catch (e) {
+        toast("Diese Datei ist kein gültiges JSON.");
+      }
+    };
+    reader.onerror = function () { toast("Datei konnte nicht gelesen werden."); };
+    reader.readAsText(file);
+  });
+  function exportFile() {
+    var blob = new Blob([JSON.stringify(exportObject(), null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "todo-backup.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  // ---------- Aufgaben-Operationen ----------
+  function addTask(title, listId, myDay) {
+    // Neue Aufgaben unten anhängen: Sortierzahl eine Stufe über der größten offenen Aufgabe.
+    var ord = 0;
+    for (var i = 0; i < tasks.length; i++) {
+      if (!tasks[i].done && tasks[i].order > ord) ord = tasks[i].order;
+    }
+    tasks.push({
+      id: uid(), title: title,
+      list: listId || "privat", myDay: !!myDay, subtasks: [],
+      order: ord + 1,
+      done: false, createdAt: new Date().toISOString(), doneAt: null
+    });
+    afterChange();
+  }
+  function toggleTask(id) {
+    var t = byId(id);
+    if (!t) return;
+    t.done = !t.done;
+    t.doneAt = t.done ? new Date().toISOString() : null;
+    afterChange();
+  }
+  // Stern oben rechts an einer Aufgabe: Vormerkung für "Mein Tag".
+  function toggleDay(id) {
+    var t = byId(id);
+    if (!t) return;
+    t.myDay = !t.myDay;
+    afterChange();
+  }
+  // Pfeile: Aufgabe innerhalb der geöffneten Ansicht nach oben/unten schieben.
+  // Danach bekommen die offenen Aufgaben dicht durchnummerierte Sortierzahlen.
+  function moveTask(id, dir) {
+    if (dir !== -1 && dir !== 1) return;
+    var open = sortTasks(listView(currentList).filter(function (t) { return !t.done; }));
+    var i = -1;
+    for (var k = 0; k < open.length; k++) if (open[k].id === id) { i = k; break; }
+    if (i < 0) return;
+    var j = i + dir;
+    if (j < 0 || j >= open.length) return;
+    var tmp = open[i];
+    open[i] = open[j];
+    open[j] = tmp;
+    for (var k2 = 0; k2 < open.length; k2++) open[k2].order = k2;
+    afterChange();
+  }
+  function updateTask(id, patch) {
+    var t = byId(id);
+    if (!t) return;
+    if (typeof patch.title === "string") {
+      var title = patch.title.trim();
+      if (!title) return deleteTask(t.id);
+      t.title = title;
+    }
+    if ("list" in patch) t.list = (validList(patch.list)) ? patch.list : t.list;
+    if ("myDay" in patch) t.myDay = !!patch.myDay;
+    if ("subtasks" in patch) t.subtasks = sanitizeSubtasks(patch.subtasks);
+    afterChange();
+  }
+  function deleteTask(id) {
+    var idx = -1, t = null;
+    for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) { idx = i; t = tasks[i]; break; }
+    if (idx < 0) return;
+    tasks.splice(idx, 1);
+    pendingUndo = { items: [t] };
+    afterChange();
+    toast("Aufgabe gelöscht.", undoLabel, undoDelete);
+  }
+  function clearDone() {
+    var doneTasks = tasks.filter(function (t) { return t.done && t.list === currentList; });
+    if (!doneTasks.length) return;
+    if (!confirm(doneTasks.length + " erledigte Aufgaben endgültig löschen?")) return;
+    for (var i = 0; i < doneTasks.length; i++) {
+      var idx = tasks.indexOf(doneTasks[i]);
+      if (idx >= 0) tasks.splice(idx, 1);
+    }
+    pendingUndo = { items: doneTasks };
+    afterChange();
+    toast(doneTasks.length + " Aufgaben gelöscht.", undoLabel, undoDelete);
+  }
+  function undoLabel() { return "Rückgängig"; }
+  function undoDelete() {
+    if (!pendingUndo) return;
+    tasks = tasks.concat(pendingUndo.items);
+    pendingUndo = null;
+    afterChange();
+  }
+  function byId(id) {
+    for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) return tasks[i];
+    return null;
+  }
+  function afterChange() {
+    saveToBrowser();
+    scheduleCloudSave();
+    render();
+  }
+
+  // ---------- Sortieren ----------
+  function sortTasks(list) {
+    var open = list.filter(function (t) { return !t.done; });
+    var done = list.filter(function (t) { return !!t.done; });
+    open.sort(function (a, b) {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.createdAt < b.createdAt ? -1 : 1;
+    });
+    done.sort(function (a, b) { return (a.doneAt || "") < (b.doneAt || "") ? 1 : -1; });
+    return open.concat(done);
+  }
+
+  // ---------- DOM ----------
+  // Welche Aufgaben eine Listenansicht zeigt. "tag" ist die Sammelansicht
+  // Mein Tag: alle offenen Aufgaben mit Stern, aus allen Kategorien.
+  function listView(id) {
+    if (id === "tag") return tasks.filter(function (t) { return t.myDay && !t.done; });
+    return tasks.filter(function (t) { return t.list === id; });
+  }
+
+  function render() {
+    var visible = listView(currentList);
+    var open = visible.filter(function (t) { return !t.done; });
+    var done = visible.filter(function (t) { return !!t.done; });
+    paintRoutineBtns();
+
+    // Listen-Chips
+    var f = $("filters");
+    f.textContent = "";
+    var found = false;
+    LISTS.forEach(function (l) {
+      if (l.id === currentList) found = true;
+      var lv = listView(l.id);
+      var lo = lv.filter(function (t) { return !t.done; });
+      var b = document.createElement("button");
+      b.className = "chip" + (currentList === l.id ? " active" : "");
+      b.textContent = l.label;
+      var count = document.createElement("b");
+      count.textContent = l.id === "tag" ? lv.length : lo.length;
+      b.appendChild(count);
+      b.addEventListener("click", function () {
+        currentList = l.id;
+        editId = null;
+        try { localStorage.setItem(LIST_KEY, currentList); } catch (e) {}
+        render();
+      });
+      f.appendChild(b);
+    });
+    if (!found) { currentList = "tag"; return render(); }
+
+    // Ziel-Liste für neue Aufgaben (Auswahl links neben dem Eingabefeld)
+    var sel = $("newList");
+    if (sel.options.length !== 4) {
+      sel.textContent = "";
+      LISTS.forEach(function (l) {
+        if (l.id === "tag") return;
+        var o = document.createElement("option");
+        o.value = l.id;
+        o.textContent = l.label;
+        sel.appendChild(o);
+      });
+    }
+    if (isCategory(currentList)) sel.value = currentList;
+    else {
+      var last = null;
+      try { last = localStorage.getItem(LASTADD_KEY); } catch (e) {}
+      sel.value = (last && validList(last)) ? last : "privat";
+    }
+
+    $("clearDone").hidden = !(isCategory(currentList) && done.length > 0);
+
+    // Liste
+    var list = $("list");
+    list.textContent = "";
+    // Routinen nur in "Mein Tag": Morgenroutine über allen Punkten,
+    // Abendroutine unter allen Punkten, Spawn-Status über die Knöpfe in der Kopfzeile.
+    if (currentList === "tag" && routineVisible.morgen) {
+      list.appendChild(renderRoutine(routines.morgen, routineWindow() === "morgen"));
+    }
+    sortTasks(visible).forEach(function (t) {
+      list.appendChild(editId === t.id ? renderEditor(t) : renderRow(t));
+    });
+    if (currentList === "tag" && routineVisible.abend) {
+      list.appendChild(renderRoutine(routines.abend, routineWindow() === "abend"));
+    }
+
+    var empty = $("empty");
+    if (visible.length === 0) {
+      empty.hidden = false;
+      if (currentList === "tag") {
+        empty.textContent = tasks.length === 0
+          ? "Noch keine Aufgaben. Wähle oben eine Liste und tipp deine erste Aufgabe ein."
+          : "Für heute ist nichts vorgemerkt. Tippe auf den Stern einer Aufgabe, um sie hier zu sammeln.";
+      } else {
+        empty.textContent = open.length === 0 && done.length > 0
+          ? "Alles erledigt! Schöner Fleiß."
+          : "Noch keine Aufgaben in dieser Liste. Tipp oben eine ein und drück Enter.";
+      }
+    } else {
+      empty.hidden = true;
+    }
+    setStatus();
+  }
+
+  // ---------- Routinen (Mein Tag) ----------
+  // Abhaken gilt nur für heute: lastDone == heutiges Datum, sonst null.
+  function toggleRoutineStep(rid, sid) {
+    var r = routines[rid];
+    if (!r) return;
+    var today = todayStr();
+    for (var i = 0; i < r.steps.length; i++) {
+      if (r.steps[i].id === sid) {
+        r.steps[i].lastDone = (r.steps[i].lastDone === today) ? null : today;
+        break;
+      }
+    }
+    afterChange();
+  }
+
+  function renderRoutine(r, isNow) {
+    var li = document.createElement("li");
+    li.className = "routine" + (isNow ? " now" : "");
+    if (!r) return li;
+    var today = todayStr();
+
+    if (routineEdit === r.id) {
+      li.appendChild(renderRoutineEditor(r));
+      return li;
+    }
+
+    var doneCount = 0;
+    for (var i = 0; i < r.steps.length; i++) if (r.steps[i].lastDone === today) doneCount++;
+
+    var head = document.createElement("div");
+    head.className = "rhead";
+    head.setAttribute("role", "button");
+    head.tabIndex = 0;
+    var star = document.createElement("span");
+    star.className = "rstar";
+    star.textContent = r.id === "morgen" ? "\uD83D\uDC13" : "\uD83E\uDD89";   // 🐓 / 🦉 (kein Mond/Sonne: kollidiert sonst mit dem Farbschema-Knopf)
+    var lb = document.createElement("span");
+    lb.className = "rlabel";
+    lb.textContent = r.label;
+    var prog = document.createElement("span");
+    prog.className = "rprog";
+    prog.textContent = r.steps.length ? doneCount + "/" + r.steps.length : "";
+    head.appendChild(star); head.appendChild(lb); head.appendChild(prog);
+
+    var edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "redit";
+    edit.title = "Schritte bearbeiten";
+    edit.setAttribute("aria-label", "Schritte von " + r.label + " bearbeiten");
+    edit.textContent = "\u270E";
+    edit.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      routineEdit = r.id;
+      render();
+    });
+    head.appendChild(edit);
+
+    var open = (routineOpen[r.id] !== null) ? routineOpen[r.id] : isNow;
+    head.addEventListener("click", function () {
+      // Zustand NICHT aus dem Render-Zeitpunkt einfrieren, sondern beim Klick
+      // frisch berechnen: übersteht Sessions, die über einen Tageswechsel hinweg
+      // offen bleiben (isNow/isOpen wären sonst von gestern Abend).
+      var isOpen = (routineOpen[r.id] !== null) ? routineOpen[r.id] : (routineWindow() === r.id);
+      routineOpen[r.id] = !isOpen;
+      render();
+    });
+    li.appendChild(head);
+
+    if (open) {
+      var body = document.createElement("div");
+      body.className = "rsteps";
+      if (!r.steps.length) {
+        var hint = document.createElement("div");
+        hint.className = "rhint";
+        hint.textContent = "Noch keine Schritte. Tippe auf den Stift, um welche anzulegen.";
+        body.appendChild(hint);
+      } else {
+        r.steps.forEach(function (s) {
+          var row = document.createElement("div");
+          row.className = "rstep";
+          var lab = document.createElement("label");
+          lab.className = "check";
+          var cbx = document.createElement("input");
+          cbx.type = "checkbox";
+          cbx.checked = (s.lastDone === today);
+          cbx.addEventListener("change", function () { toggleRoutineStep(r.id, s.id); });
+          var bx = document.createElement("span");
+          bx.className = "box";
+          lab.appendChild(cbx); lab.appendChild(bx);
+          var txt = document.createElement("span");
+          txt.className = "rstep-title";
+          txt.textContent = s.title;
+          row.appendChild(lab); row.appendChild(txt);
+          body.appendChild(row);
+        });
+      }
+      li.appendChild(body);
+    }
+    return li;
+  }
+
+  // Schritt-Editor für eine Routine: Name, Schritte anlegen/umbenennen/löschen/sortieren.
+  // Übernommen wird erst mit "Speichern"; lastDone der Schritte bleibt erhalten.
+  function renderRoutineEditor(r) {
+    var form = document.createElement("div");
+    form.className = "reditor";
+
+    var labelInput = document.createElement("input");
+    labelInput.type = "text";
+    labelInput.value = r.label;
+    labelInput.maxLength = 100;
+    labelInput.setAttribute("aria-label", "Name der Routine");
+    form.appendChild(labelInput);
+
+    var steps = r.steps.map(function (s) { return { id: s.id, title: s.title }; });
+    var wrap = document.createElement("div");
+    wrap.className = "subs";
+    var lab = document.createElement("label");
+    lab.textContent = "Schritte";
+    wrap.appendChild(lab);
+    var stepsList = document.createElement("div");
+    wrap.appendChild(stepsList);
+    function paint() {
+      stepsList.textContent = "";
+      steps.forEach(function (s, i) {
+        var row = document.createElement("div");
+        row.className = "subrow";
+        var mv = document.createElement("span");
+        mv.className = "mv";
+        var up = document.createElement("button");
+        up.type = "button"; up.textContent = "\u25B2"; up.setAttribute("aria-label", "Schritt nach oben");
+        up.addEventListener("click", function () { if (i > 0) { steps.splice(i - 1, 0, steps.splice(i, 1)[0]); paint(); } });
+        var down = document.createElement("button");
+        down.type = "button"; down.textContent = "\u25BC"; down.setAttribute("aria-label", "Schritt nach unten");
+        down.addEventListener("click", function () { if (i < steps.length - 1) { steps.splice(i + 1, 0, steps.splice(i, 1)[0]); paint(); } });
+        mv.appendChild(up); mv.appendChild(down);
+        var txt = document.createElement("input");
+        txt.type = "text"; txt.value = s.title; txt.maxLength = 300;
+        txt.setAttribute("aria-label", "Schritt");
+        txt.addEventListener("input", function () { steps[i].title = txt.value; });
+        var del = document.createElement("button");
+        del.type = "button"; del.className = "subdel"; del.textContent = "\u00D7";
+        del.setAttribute("aria-label", "Schritt löschen");
+        del.addEventListener("click", function () { steps.splice(i, 1); paint(); });
+        row.appendChild(mv); row.appendChild(txt); row.appendChild(del);
+        stepsList.appendChild(row);
+      });
+    }
+    paint();
+    var addRow = document.createElement("div");
+    addRow.className = "subadd";
+    var addInput = document.createElement("input");
+    addInput.type = "text";
+    addInput.placeholder = "Schritt hinzufügen, dann Enter";
+    addInput.setAttribute("aria-label", "Neuer Schritt");
+    var addBtn = document.createElement("button");
+    addBtn.type = "button"; addBtn.textContent = "+";
+    function addStep() {
+      var v = addInput.value.trim();
+      if (!v) return;
+      steps.push({ id: uid(), title: v });
+      addInput.value = "";
+      paint();
+      addInput.focus();
+    }
+    addBtn.addEventListener("click", addStep);
+    addInput.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); addStep(); } });
+    addRow.appendChild(addInput); addRow.appendChild(addBtn);
+    wrap.appendChild(addRow);
+    form.appendChild(wrap);
+
+    var btns = document.createElement("div");
+    btns.className = "btns";
+    var save = document.createElement("button");
+    save.type = "button"; save.className = "save"; save.textContent = "Speichern";
+    var cancel = document.createElement("button");
+    cancel.type = "button"; cancel.className = "cancel"; cancel.textContent = "Abbrechen";
+    btns.appendChild(save); btns.appendChild(cancel);
+    form.appendChild(btns);
+
+    function close() { routineEdit = null; render(); }
+    function doSave() {
+      var clean = [];
+      for (var i = 0; i < steps.length; i++) {
+        var t = (steps[i].title || "").trim();
+        if (t) clean.push({ id: steps[i].id, title: t });
+      }
+      var label = labelInput.value.trim();
+      r.label = label || (r.id === "morgen" ? "Morgenroutine" : "Abendroutine");
+      var byId = {};
+      for (var k = 0; k < r.steps.length; k++) byId[r.steps[k].id] = r.steps[k];
+      var out = [];
+      for (var j = 0; j < clean.length; j++) {
+        var old = byId[clean[j].id];
+        out.push({ id: clean[j].id, title: clean[j].title, lastDone: old ? old.lastDone : null });
+      }
+      r.steps = out;
+      routineEdit = null;
+      afterChange();
+    }
+    save.addEventListener("click", doSave);
+    cancel.addEventListener("click", close);
+    form.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && ev.target === labelInput) { ev.preventDefault(); doSave(); }
+      if (ev.key === "Escape") { ev.preventDefault(); close(); }
+    });
+    setTimeout(function () { try { labelInput.focus(); labelInput.select(); } catch (e) {} }, 0);
+    return form;
+  }
+
+  function renderRow(t) {
+    var li = document.createElement("li");
+    li.className = "taskrow" + (t.done ? " done" : "");
+    li.setAttribute("role", "button");
+    li.tabIndex = 0;
+
+    // Checkbox (Klick soll den Editor nicht öffnen)
+    var label = document.createElement("label");
+    label.className = "check";
+    label.addEventListener("click", function (ev) { ev.stopPropagation(); });
+    var cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = t.done;
+    cb.addEventListener("click", function (ev) { ev.stopPropagation(); });
+    cb.addEventListener("change", function (ev) { ev.stopPropagation(); toggleTask(t.id); });
+    label.appendChild(cb);
+    var box = document.createElement("span");
+    box.className = "box";
+    label.appendChild(box);
+    li.appendChild(label);
+
+    var body = document.createElement("div");
+    body.className = "t-body";
+    var title = document.createElement("div");
+    title.className = "t-title";
+    title.textContent = t.title;
+    body.appendChild(title);
+
+    var subsDone = 0;
+    for (var si = 0; si < t.subtasks.length; si++) if (t.subtasks[si].done) subsDone++;
+    if (t.subtasks.length > 0 || currentList === "tag") {
+      var meta = document.createElement("div");
+      meta.className = "t-meta";
+      if (t.subtasks.length > 0) {
+        var sc = document.createElement("span");
+        sc.className = "subcount";
+        sc.textContent = subsDone + "/" + t.subtasks.length;
+        sc.title = "Unterpunkte: " + subsDone + " von " + t.subtasks.length + " erledigt";
+        meta.appendChild(sc);
+      }
+      if (currentList === "tag") {
+        var lc = document.createElement("span");
+        lc.className = "listchip";
+        lc.textContent = listLabel(t.list);
+        meta.appendChild(lc);
+      }
+      body.appendChild(meta);
+    }
+    li.appendChild(body);
+
+    // Stern: Aufgabe für "Mein Tag" vormerken
+    var star = document.createElement("button");
+    star.type = "button";
+    star.className = "tagbtn" + (t.myDay ? " on" : "");
+    star.title = t.myDay ? "Aus Mein Tag entfernen" : "Für Mein Tag vormerken";
+    star.setAttribute("aria-label", star.title);
+    star.setAttribute("aria-pressed", String(!!t.myDay));
+    star.textContent = t.myDay ? "\u2605" : "\u2606";
+    star.addEventListener("click", function (ev) { ev.stopPropagation(); toggleDay(t.id); });
+    li.appendChild(star);
+
+    // Pfeile zum Umsortieren (nur für offene Aufgaben)
+    if (!t.done) {
+      var mv = document.createElement("div");
+      mv.className = "mv";
+      [ ["\u25B2", "Nach oben", -1], ["\u25BC", "Nach unten", 1] ].forEach(function (cfg) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = cfg[0];
+        b.title = cfg[1];
+        b.setAttribute("aria-label", cfg[1] + " schieben");
+        b.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          moveTask(t.id, cfg[2]);
+        });
+        mv.appendChild(b);
+      });
+      li.appendChild(mv);
+    }
+
+    function openEditor(ev) {
+      if (ev.target === cb || cb.contains(ev.target)) return;
+      if (ev.target === star || star.contains(ev.target)) return;
+      editId = t.id; render();
+    }
+    li.addEventListener("click", openEditor);
+    li.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); editId = t.id; render(); } });
+    return li;
+  }
+
+  function renderEditor(t) {
+    var form = document.createElement("li");
+    form.className = "editor";
+
+    var row1 = document.createElement("div");
+    row1.className = "row1";
+    var titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.value = t.title;
+    titleInput.maxLength = 300;
+    titleInput.setAttribute("aria-label", "Titel");
+    row1.appendChild(titleInput);
+    form.appendChild(row1);
+
+    var listWrap = document.createElement("div");
+    listWrap.className = "listwrap";
+    var lLabel = document.createElement("label");
+    lLabel.textContent = "Liste";
+    var listSel = document.createElement("select");
+    LISTS.forEach(function (l) {
+      if (l.id === "tag") return;
+      var o = document.createElement("option");
+      o.value = l.id;
+      o.textContent = l.label;
+      if (l.id === t.list) o.selected = true;
+      listSel.appendChild(o);
+    });
+    listWrap.appendChild(lLabel);
+    listWrap.appendChild(listSel);
+    form.appendChild(listWrap);
+
+    // Vormerken für "Mein Tag"
+    var dayVal = !!t.myDay;
+    var dayBtn = document.createElement("button");
+    dayBtn.type = "button";
+    dayBtn.className = "daybtn";
+    function paintDay() {
+      dayBtn.setAttribute("aria-pressed", String(dayVal));
+      dayBtn.textContent = (dayVal ? "★ Für Mein Tag" : "☆ Für Mein Tag");
+    }
+    paintDay();
+    dayBtn.addEventListener("click", function () { dayVal = !dayVal; paintDay(); });
+    form.appendChild(dayBtn);
+
+    // Unterpunkte (werden erst mit "Speichern" übernommen)
+    var subs = (t.subtasks || []).map(function (s) { return { id: s.id, title: s.title, done: s.done }; });
+    var subsWrap = document.createElement("div");
+    subsWrap.className = "subs";
+    var sLabel = document.createElement("label");
+    sLabel.textContent = "Unterpunkte";
+    subsWrap.appendChild(sLabel);
+    var subsList = document.createElement("div");
+    subsWrap.appendChild(subsList);
+    function paintSubs() {
+      subsList.textContent = "";
+      subs.forEach(function (s, i) {
+        var row = document.createElement("div");
+        row.className = "subrow";
+        var lab = document.createElement("label");
+        lab.className = "check";
+        var cbx = document.createElement("input");
+        cbx.type = "checkbox";
+        cbx.checked = s.done;
+        cbx.addEventListener("change", function () { subs[i].done = cbx.checked; });
+        var bx = document.createElement("span");
+        bx.className = "box";
+        lab.appendChild(cbx);
+        lab.appendChild(bx);
+        var txt = document.createElement("input");
+        txt.type = "text";
+        txt.value = s.title;
+        txt.maxLength = 300;
+        txt.setAttribute("aria-label", "Unterpunkt");
+        txt.addEventListener("input", function () { subs[i].title = txt.value; });
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "subdel";
+        del.textContent = "×";
+        del.setAttribute("aria-label", "Unterpunkt löschen");
+        del.addEventListener("click", function () { subs.splice(i, 1); paintSubs(); });
+        row.appendChild(lab); row.appendChild(txt); row.appendChild(del);
+        subsList.appendChild(row);
+      });
+    }
+    paintSubs();
+    var subAddRow = document.createElement("div");
+    subAddRow.className = "subadd";
+    var subInput = document.createElement("input");
+    subInput.type = "text";
+    subInput.placeholder = "Unterpunkt hinzufügen, dann Enter";
+    subInput.setAttribute("aria-label", "Neuer Unterpunkt");
+    var subBtn = document.createElement("button");
+    subBtn.type = "button";
+    subBtn.textContent = "+";
+    function addSub() {
+      var v = subInput.value.trim();
+      if (!v) return;
+      subs.push({ id: uid(), title: v, done: false });
+      subInput.value = "";
+      paintSubs();
+      subInput.focus();
+    }
+    subBtn.addEventListener("click", addSub);
+    subInput.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); addSub(); } });
+    subAddRow.appendChild(subInput);
+    subAddRow.appendChild(subBtn);
+    subsWrap.appendChild(subAddRow);
+    form.appendChild(subsWrap);
+
+    var btns = document.createElement("div");
+    btns.className = "btns";
+    var save = document.createElement("button");
+    save.type = "button";
+    save.className = "save";
+    save.textContent = "Speichern";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "cancel";
+    cancel.textContent = "Abbrechen";
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "del";
+    del.textContent = "Löschen";
+    btns.appendChild(save); btns.appendChild(cancel); btns.appendChild(del);
+    form.appendChild(btns);
+
+    function close() { editId = null; render(); }
+    function doSave() {
+      updateTask(t.id, {
+        title: titleInput.value,
+        list: listSel.value,
+        myDay: dayVal,
+        subtasks: subs
+      });
+      editId = null;
+      render();
+    }
+    save.addEventListener("click", doSave);
+    cancel.addEventListener("click", close);
+    del.addEventListener("click", function () { editId = null; deleteTask(t.id); });
+    form.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && ev.target === titleInput) { ev.preventDefault(); doSave(); }
+      if (ev.key === "Escape") { ev.preventDefault(); close(); }
+    });
+
+    // Editor nach dem Rendern fokussieren
+    setTimeout(function () { try { titleInput.focus(); titleInput.select(); } catch (e) {} }, 0);
+    return form;
+  }
+
+  // ---------- Statuszeile ----------
+  function setStatus() {
+    var s = $("fileStatus");
+    if (cloud) {
+      s.innerHTML = "";
+      var b = document.createElement("b");
+      b.textContent = cloudLabel();
+      s.appendChild(document.createTextNode(
+        cloudFailing ? "Nicht synchronisiert (" : "Synchronisiert mit "
+      ));
+      s.appendChild(b);
+      s.appendChild(document.createTextNode(
+        cloudFailing ? "). Änderungen bleiben lokal." :
+        (lastSync ? ", zuletzt " + lastSync.getHours() + ":" + pad(lastSync.getMinutes()) + " Uhr." : ".")
+      ));
+    } else if (browserOK) {
+      s.textContent = "Gespeichert im Browser. Über Cloud-Sync verbindest du dich direkt mit deinem GitHub-Repo.";
+    } else {
+      s.textContent = "Vorschau ohne Speicher.";
+    }
+  }
+
+  // ---------- Toast ----------
+  var toastTimer = null, toastAction = null;
+  function toast(msg, actionLabel, actionFn) {
+    var el = $("toast");
+    el.textContent = "";
+    el.appendChild(document.createTextNode(msg));
+    toastAction = actionFn || null;
+    if (actionLabel) {
+      var b = document.createElement("button");
+      // actionLabel kann eine Funktion sein (z. B. undoLabel): dann ihr ERGEBNIS
+      // anzeigen, nicht den Funktionscode im Knopf zeigen (Bug 30.11.2026).
+      b.textContent = (typeof actionLabel === "function") ? actionLabel() : String(actionLabel);
+      b.addEventListener("click", function () {
