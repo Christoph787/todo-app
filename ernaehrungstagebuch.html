@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ernährungstagebuch</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    color-scheme: light;
+    --bg: #f4f7f3; --card: #ffffff; --text: #1c2721; --muted: #68776d;
+    --accent: #35855a; --accent-soft: #e3f1e8; --border: #dde5de;
+    --danger: #b3372f; --shadow: 0 1px 3px rgba(20, 40, 30, 0.08);
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #131a15; --card: #1b241d; --text: #e6efe8; --muted: #93a598;
+    --accent: #62bd85; --accent-soft: #23352b; --border: #2a362c;
+    --danger: #e06a60; --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding-bottom: 90px;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--card); border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    padding: 10px 14px;
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  }
+  .brand { font-weight: 700; font-size: 1.05rem; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+  .nav { display: flex; align-items: center; gap: 6px; }
+  .dateWrap { text-align: center; min-width: 215px; }
+  .dateLabel { font-weight: 600; }
+  .dateSub { font-size: 0.8rem; color: var(--muted); }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: inherit; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    border-radius: 8px; padding: 7px 10px;
+  }
+  button:hover { border-color: var(--accent); }
+  .btnPrimary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btnPrimary:hover { filter: brightness(1.08); }
+  #jumpDate { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
+  #syncBtn.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .syncpanel {
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .syncpanel[hidden] { display: none; }
+  .filestatus { font-size: 0.85rem; color: var(--muted); }
+  .syncrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .syncrow input[type="password"] { flex: 1 1 220px; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
+  .remember { display: flex; gap: 6px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+  .synchint { font-size: 0.78rem; color: var(--muted); line-height: 1.45; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .meal {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; box-shadow: var(--shadow);
+    padding: 12px 14px;
+  }
+  .mealHead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .mealHead h2 { font-size: 1rem; margin: 0; }
+  .icon { font-size: 1.2rem; }
+  .count {
+    margin-left: auto; background: var(--accent-soft); color: var(--accent);
+    font-size: 0.75rem; font-weight: 700;
+    border-radius: 999px; padding: 2px 9px;
+  }
+  .entries { list-style: none; margin: 0; padding: 0; }
+  .entry { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+  .entry:last-child { border-bottom: none; }
+  .entry .txt { flex: 1; line-height: 1.35; overflow-wrap: anywhere; }
+  .entry .editInput { flex: 1; font: inherit; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .rowBtns { display: flex; gap: 2px; }
+  .rowBtns button { border: none; background: transparent; padding: 4px 8px; border-radius: 6px; font-size: 0.9rem; opacity: 0.6; }
+  .rowBtns button:hover { opacity: 1; background: var(--accent-soft); }
+  .emptyHint { color: var(--muted); font-size: 0.85rem; padding: 4px 0 2px; }
+  .addRow { display: flex; gap: 8px; margin-top: 8px; }
+  .addRow input {
+    flex: 1; font: inherit; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg); color: var(--text);
+  }
+  .addRow input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .addRow button {
+    border-radius: 10px; background: var(--accent); color: #fff;
+    border: none; font-weight: 700; padding: 0 18px; font-size: 1.05rem;
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px;
+    transform: translateX(-50%) translateY(16px);
+    background: #232a26; color: #fff;
+    padding: 10px 16px; border-radius: 12px;
+    display: flex; gap: 14px; align-items: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    max-width: 92vw; z-index: 50;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  #toast.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+  #toastBtn { border: none; background: transparent; color: #9fd8b4; font-weight: 700; padding: 4px 2px; }
+  @media (max-width: 560px) {
+    .brand { width: 100%; margin-right: 0; }
+    .nav { order: 3; width: 100%; justify-content: center; }
+    .dateWrap { min-width: 0; flex: 1; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span>🥗</span> Ernährungstagebuch</div>
+  <div class="nav">
+    <button id="prevBtn" title="Vorheriger Tag" aria-label="Vorheriger Tag">◀</button>
+    <div class="dateWrap">
+      <div id="dateLabel" class="dateLabel">-</div>
+      <div id="dateSub" class="dateSub"></div>
+    </div>
+    <button id="nextBtn" title="Nächster Tag" aria-label="Nächster Tag">▶</button>
+  </div>
+  <div class="actions">
+    <button id="todayBtn" title="Zum heutigen Tag springen">Heute</button>
+    <input type="date" id="jumpDate" title="Datum direkt anwählen">
+    <button id="themeBtn" title="Farbschema wechseln">🌗</button>
+    <button id="syncBtn" title="Sync-Einstellungen">🔄</button>
+  </div>
+</header>
+
+<div id="syncPanel" class="syncpanel" hidden>
+  <div id="fileStatus" class="filestatus"></div>
+  <div class="syncrow">
+    <input type="password" id="cToken" placeholder="GitHub-Token (github_pat_...)" autocomplete="off">
+    <label class="remember"><input type="checkbox" id="cRemember"> Auf diesem Gerät merken</label>
+    <button id="connectBtn" class="btnPrimary">Verbinden</button>
+    <button id="disconnectBtn" hidden>Trennen</button>
+  </div>
+  <div class="syncrow">
+    <button id="pullBtn">Aus GitHub laden</button>
+    <button id="exportBtn">Exportieren</button>
+    <button id="importBtn">Importieren</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="synchint">
+    Deine Einträge liegen als <b>ernaehrungstagebuch.json</b> im privaten Repo <b>Christoph787/aufgaben</b>, genau wie die Aufgaben deiner To-do-App.
+    Der Token deiner To-do-App funktioniert hier direkt, sofern er Contents-Rechte für dieses Repo hat.
+    Neuen Token: GitHub, dann Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.
+    Repository access nur "aufgaben", Permissions nur Contents "Read and write".
+  </div>
+</div>
+
+<main id="meals"></main>
+
+<div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn">Rückgängig</button></div>
+
+<script>
+"use strict";
+
+// ---------- Konstanten ----------
+var LS_DATA = "ernaehrungstagebuch-v1";
+var LS_CLOUD = "ernaehrungstagebuch-cloud";
+var LS_THEME = "ernaehrungstagebuch-theme";
+var FIXED_REPO = "Christoph787/aufgaben";
+var FIXED_FILE = "ernaehrungstagebuch.json";
+var FIXED_BRANCH = "main";
+var MEALS = [
+  { id: "frueh", label: "Frühstück", icon: "🌅", ph: "z. B. Haferflocken mit Banane" },
+  { id: "mittag", label: "Mittagessen", icon: "🍽️", ph: "z. B. Linseneintopf mit Brot" },
+  { id: "abend", label: "Abendessen", icon: "🌙", ph: "z. B. Kartoffeln mit Quark" },
+  { id: "snacks", label: "Snacks", icon: "🍎", ph: "z. B. Apfel, Handvoll Nüsse" }
+];
+
+// ---------- Zustand ----------
+var state = { version: 1, savedAt: "", days: {} };
+var currentDate = todayKey();
+var fileSha = null;
+var cloudConfig = null;
+var cloudFailing = false;
+var lastCloudMsg = "";
+var lastSync = null;
+var pushTimer = null;
+var toastTimer = null;
+var toastAction = null;
+var lastDeleted = null;
+var themeMode = "auto";
+
+// ---------- Kleine Helfer ----------
+function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+function elById(id) {
+  if (typeof document === "undefined" || !document.getElementById) return null;
+  return document.getElementById(id);
+}
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function pad2(n) { return String(n).padStart(2, "0"); }
+function toKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function fromKey(k) {
+  var p = k.split("-");
+  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+}
+function todayKey() { return toKey(new Date()); }
+function shiftDay(k, n) {
+  var d = fromKey(k);
+  d.setDate(d.getDate() + n);
+  return toKey(d);
+}
+function isoWeek(d) {
+  var dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  var day = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - day);
+  var yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+}
+function b64Decode(b64) {
+  var bin = atob(String(b64).replace(/\s/g, ""));
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function b64Encode(str) {
+  var bytes = new TextEncoder().encode(str);
+  var bin = "";
+  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+// ---------- Datenmodell ----------
+function emptyDay() { return { frueh: [], mittag: [], abend: [], snacks: [] }; }
+function mealIds() { return MEALS.map(function (m) { return m.id; }); }
+function sanitize(raw) {
+  var out = { version: 1, savedAt: "", days: {} };
+  if (!raw || typeof raw !== "object") return out;
+  if (typeof raw.savedAt === "string") out.savedAt = raw.savedAt;
+  if (raw.days && typeof raw.days === "object") {
+    Object.keys(raw.days).forEach(function (key) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+      var d = raw.days[key];
+      var day = {};
+      var has = false;
+      MEALS.forEach(function (m) {
+        var arr = Array.isArray(d && d[m.id]) ? d[m.id] : [];
+        day[m.id] = arr.filter(function (e) {
+          return e && typeof e === "object" && typeof e.text === "string" && e.text.trim();
+        }).map(function (e) {
+          return { id: (typeof e.id === "string" && e.id) ? e.id : newId(), text: e.text.trim() };
+        });
+        if (day[m.id].length) has = true;
+      });
+      if (has) out.days[key] = day;
+    });
+  }
+  return out;
+}
+function ensureDay(dateKey) {
+  if (!state.days[dateKey]) state.days[dateKey] = emptyDay();
+  return state.days[dateKey];
+}
+function pruneDay(dateKey) {
+  var d = state.days[dateKey];
+  if (!d) return;
+  var empty = mealIds().every(function (id) { return !d[id] || !d[id].length; });
+  if (empty) delete state.days[dateKey];
+}
+function markChanged() {
+  state.savedAt = new Date().toISOString();
+  lsSet(LS_DATA, JSON.stringify(state));
+  scheduleCloudSave();
+}
+
+// ---------- Toast ----------
+function toast(msg, actionLabel, actionFn) {
+  var t = elById("toast");
+  if (!t) return;
+  elById("toastMsg").textContent = msg;
+  var btn = elById("toastBtn");
+  if (actionLabel) {
+    btn.style.display = "";
+    btn.textContent = actionLabel;
+    toastAction = actionFn || null;
+  } else {
+    btn.style.display = "none";
+    toastAction = null;
+  }
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, actionLabel ? 6000 : 3500);
+}
+function hideToast() {
+  var t = elById("toast");
+  if (t) t.classList.remove("show");
+  toastAction = null;
+}
+function cloudFail(msg) {
+  if (cloudFailing && msg === lastCloudMsg) return;
+  cloudFailing = true;
+  lastCloudMsg = msg;
+  toast(msg);
+}
+
+// ---------- GitHub-Sync ----------
+function connected() { return !!(cloudConfig && cloudConfig.token); }
+function ghUrl() {
+  return "https://api.github.com/repos/" + FIXED_REPO + "/contents/" + encodeURIComponent(FIXED_FILE);
+}
+function ghHeaders() {
+  return {
+    "Authorization": "Bearer " + cloudConfig.token,
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+}
+function scheduleCloudSave() {
+  if (!connected()) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(function () { cloudPush(false, false); }, 900);
+}
+function adoptRemote(remote) {
+  state = remote;
+  lsSet(LS_DATA, JSON.stringify(state));
+  renderAll();
+  updateStatus();
+}
+function parseContent(content) {
+  try {
+    return sanitize(JSON.parse(b64Decode(content || "")));
+  } catch (e) {
+    return null;
+  }
+}
+function cloudPull(manual) {
+  if (!connected()) return Promise.resolve();
+  return fetch(ghUrl() + "?ref=" + FIXED_BRANCH, { headers: ghHeaders() })
+    .then(function (res) {
+      if (res.status === 404) return cloudPush(true, false);
+      if (res.status === 401) {
+        cloudFail("Token ungültig oder abgelaufen. Erstelle einen neuen feingranularen Token und trage ihn im Sync-Panel ein.");
+        return null;
+      }
+      if (res.status === 403) {
+        cloudFail("GitHub verweigert den Zugriff. Dem Token fehlt die Berechtigung Contents: Read and write für das Repo.");
+        return null;
+      }
+      if (!res.ok) {
+        if (manual) toast("GitHub-Fehler (" + res.status + ").");
+        return null;
+      }
+      return res.json().then(function (data) {
+        fileSha = data.sha || null;
+        var remote = parseContent(data.content);
+        if (!remote) {
+          if (manual) toast("Die Cloud-Datei konnte nicht gelesen werden.");
+          return null;
+        }
+        if ((remote.savedAt || "") >= (state.savedAt || "")) {
+          if (remote.savedAt !== state.savedAt) {
+            adoptRemote(remote);
+            if (manual) toast("Neueren Stand von GitHub übernommen.");
+          } else if (manual) {
+            toast("GitHub und dieses Gerät sind auf demselben Stand.");
+          }
+        } else {
+          return cloudPush(false, false).then(function () {
+            if (manual) toast("Lokaler Stand war neuer und wurde zu GitHub hochgeladen.");
+          });
+        }
+        return null;
+      });
+    })
+    .catch(function () {
+      if (manual) toast("GitHub nicht erreichbar (offline?). Deine Änderungen bleiben auf diesem Gerät gespeichert.");
+      cloudFailing = true;
+    });
+}
+function cloudPush(seed, retry) {
+  if (!connected()) return Promise.resolve();
+  var payload = {
+    message: "Ernährungstagebuch Sync",
+    branch: FIXED_BRANCH,
+    content: b64Encode(JSON.stringify(state, null, 2))
+  };
+  if (fileSha) payload.sha = fileSha;
+  return fetch(ghUrl(), {
+    method: "PUT",
+    headers: Object.assign(ghHeaders(), { "Content-Type": "application/json" }),
+    body: JSON.stringify(payload)
+  })
+    .then(function (res) {
+      if (res.status === 422 && !retry) {
+        // sha veraltet: frischen Stand holen und Konflikt prüfen
+        return fetch(ghUrl() + "?ref=" + FIXED_BRANCH, { headers: ghHeaders() })
+          .then(function (fresh) {
+            if (fresh.status === 404) { fileSha = null; return cloudPush(seed, true); }
+            if (!fresh.ok) return null;
+            return fresh.json().then(function (d) {
+              var remote = parseContent(d.content);
+              if (remote && (remote.savedAt || "") >= (state.savedAt || "")) {
+                fileSha = d.sha || null;
+                adoptRemote(remote);
+                toast("GitHub hatte einen neueren Stand, der wurde übernommen.");
+                return null;
+              }
+              fileSha = d.sha || null;
+              return cloudPush(seed, true);
+            });
+          });
+      }
+      if (res.status === 401) {
+        cloudFail("Token ungültig oder abgelaufen. Erstelle einen neuen feingranularen Token und trage ihn im Sync-Panel ein.");
+        return null;
+      }
+      if (res.status === 403) {
+        cloudFail("Keine Schreibrechte. Dem Token fehlt Contents: Read and write für das Repo.");
+        return null;
+      }
+      if (res.status === 404) {
+        cloudFail("Repo nicht gefunden. Prüfe, ob das Repo existiert und der Token Zugriff darauf hat. Ein Token ohne Repo-Zugriff erzeugt ebenfalls diese Meldung.");
+        return null;
+      }
+      if (!res.ok) {
+        if (!seed) toast("GitHub-Fehler (" + res.status + ").");
+        return null;
+      }
+      return res.json().then(function (d) {
+        fileSha = d.content ? d.content.sha : null;
+        cloudFailing = false;
+        lastCloudMsg = "";
+        lastSync = new Date();
+        updateStatus();
+      });
+    })
+    .catch(function () {
+      if (manual !== undefined) { /* offline: still, nächster Versuch bei nächster Änderung */ }
+      cloudFailing = true;
+    });
+}
+
+// ---------- Oberfläche: Aufbau ----------
+function buildSections() {
+  var main = elById("meals");
+  if (!main) return;
+  main.innerHTML = MEALS.map(function (m) {
+    return '<section class="meal" id="sec-' + m.id + '">' +
+      '<div class="mealHead"><span class="icon">' + m.icon + '</span><h2>' + m.label + '</h2>' +
+      '<span class="count" id="count-' + m.id + '">0</span></div>' +
+      '<ul class="entries" id="list-' + m.id + '"></ul>' +
+      '<div class="emptyHint" id="hint-' + m.id + '">Noch nichts eingetragen.</div>' +
+      '<div class="addRow">' +
+      '<input id="add-' + m.id + '" placeholder="' + escapeHtml(m.ph) + '" aria-label="' + m.label + ': Eintrag hinzufügen">' +
+      '<button id="plus-' + m.id + '" title="Hinzufügen" aria-label="' + m.label + ': hinzufügen">＋</button>' +
+      '</div></section>';
+  }).join("");
+  MEALS.forEach(function (m) {
+    var inp = elById("add-" + m.id);
+    if (!inp) return;
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { addEntry(m.id, inp.value); inp.value = ""; }
+    });
+    var plus = elById("plus-" + m.id);
+    if (plus) plus.addEventListener("click", function () {
+      addEntry(m.id, inp.value);
+      inp.value = "";
+      inp.focus();
+    });
+  });
+}
+
+// ---------- Oberfläche: Rendern ----------
+function renderMeal(mealId) {
+  var day = state.days[currentDate] || emptyDay();
+  var list = day[mealId] || [];
+  var ul = elById("list-" + mealId);
+  if (!ul) return;
+  ul.innerHTML = "";
+  list.forEach(function (entry) {
+    var li = document.createElement("li");
+    li.className = "entry";
+    li.dataset.id = entry.id;
+    var txt = document.createElement("span");
+    txt.className = "txt";
+    txt.textContent = entry.text;
+    var btns = document.createElement("span");
+    btns.className = "rowBtns";
+    var be = document.createElement("button");
+    be.title = "Bearbeiten";
+    be.textContent = "✏";
+    be.addEventListener("click", function () { startEdit(mealId, entry.id); });
+    var bd = document.createElement("button");
+    bd.title = "Löschen";
+    bd.textContent = "✕";
+    bd.addEventListener("click", function () { deleteEntry(mealId, entry.id); });
+    btns.appendChild(be);
+    btns.appendChild(bd);
+    li.appendChild(txt);
+    li.appendChild(btns);
+    ul.appendChild(li);
+  });
+  var count = elById("count-" + mealId);
+  if (count) count.textContent = String(list.length);
+  var hint = elById("hint-" + mealId);
+  if (hint) hint.style.display = list.length ? "none" : "";
+}
+function renderAll() {
+  MEALS.forEach(function (m) { renderMeal(m.id); });
+}
+function renderDate() {
+  var label = elById("dateLabel");
+  var sub = elById("dateSub");
+  var d = fromKey(currentDate);
+  var long = d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  var t = todayKey();
+  var rel;
+  if (currentDate === t) rel = "Heute";
+  else if (currentDate === shiftDay(t, 1)) rel = "Morgen";
+  else if (currentDate === shiftDay(t, -1)) rel = "Gestern";
+  else rel = "Kalenderwoche " + isoWeek(d);
+  if (label) label.textContent = long;
+  if (sub) sub.textContent = rel;
+  var j = elById("jumpDate");
+  if (j && j.value !== currentDate) j.value = currentDate;
+}
+function gotoDate(k) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+  currentDate = k;
+  renderDate();
+  renderAll();
+}
+
+// ---------- Aktionen ----------
+function addEntry(mealId, text) {
+  text = String(text || "").trim();
+  if (!text) return;
+  var day = ensureDay(currentDate);
+  day[mealId].push({ id: newId(), text: text });
+  markChanged();
+  renderMeal(mealId);
+}
+function startEdit(mealId, id) {
+  var day = state.days[currentDate];
+  var entry = day && day[mealId] ? day[mealId].filter(function (e) { return e.id === id; })[0] : null;
+  if (!entry) return;
+  var li = document.querySelector('#list-' + mealId + ' li[data-id="' + id + '"]');
+  if (!li || li.classList.contains("editing")) return;
+  li.classList.add("editing");
+  var txt = li.querySelector(".txt");
+  var inp = document.createElement("input");
+  inp.className = "editInput";
+  inp.value = entry.text;
+  txt.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  var done = false;
+  function commit(save) {
+    if (done) return;
+    done = true;
+    var v = String(inp.value || "").trim();
+    if (save && v && v !== entry.text) {
+      entry.text = v;
+      markChanged();
+    }
+    renderMeal(mealId);
+  }
+  inp.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); commit(true); }
+    else if (e.key === "Escape") commit(false);
+  });
+  inp.addEventListener("blur", function () { commit(true); });
+}
+function deleteEntry(mealId, id) {
+  var day = state.days[currentDate];
+  if (!day || !day[mealId]) return;
+  var idx = -1;
+  for (var i = 0; i < day[mealId].length; i++) {
+    if (day[mealId][i].id === id) { idx = i; break; }
+  }
+  if (idx < 0) return;
+  lastDeleted = { date: currentDate, mealId: mealId, entry: day[mealId][idx] };
+  day[mealId].splice(idx, 1);
+  pruneDay(currentDate);
+  markChanged();
+  renderMeal(mealId);
+  toast("Eintrag gelöscht.", "Rückgängig", function () {
+    if (!lastDeleted) return;
+    var d = ensureDay(lastDeleted.date);
+    d[lastDeleted.mealId].push(lastDeleted.entry);
+    var restoredDate = lastDeleted.date;
+    lastDeleted = null;
+    markChanged();
+    if (restoredDate === currentDate) renderMeal(mealId);
+  });
+}
+
+// ---------- Import / Export ----------
+function exportData() {
+  var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ernaehrungstagebuch-backup.json";
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  toast("Sicherung als ernaehrungstagebuch-backup.json heruntergeladen.");
+}
+function importData(file) {
+  if (!file) return;
+  file.text().then(function (txt) {
+    var raw;
+    try { raw = JSON.parse(txt); } catch (e) { toast("Die Datei ist kein gültiges JSON."); return; }
+    var clean = sanitize(raw);
+    var dayCount = Object.keys(clean.days).length;
+    if (!dayCount && !(raw && raw.days && Object.keys(raw.days).length)) {
+      toast("Keine Einträge in der Datei gefunden.");
+      return;
+    }
+    if ((clean.savedAt || "") < (state.savedAt || "") &&
+        typeof confirm === "function" &&
+        !confirm("Die Sicherung ist älter als der aktuelle Stand. Trotzdem importieren?")) return;
+    state = clean;
+    state.savedAt = new Date().toISOString();
+    lsSet(LS_DATA, JSON.stringify(state));
+    renderAll();
+    scheduleCloudSave();
+    toast("Import übernommen (" + dayCount + " Tage).");
+  });
+}
+
+// ---------- Sync-Panel ----------
+function updateStatus() {
+  var st = elById("fileStatus");
+  var sb = elById("syncBtn");
+  var db = elById("disconnectBtn");
+  if (connected()) {
+    var t = lastSync ? ", zuletzt " + lastSync.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr" : "";
+    if (st) st.textContent = "Verbunden mit github.com/" + FIXED_REPO + " (" + FIXED_FILE + ", Zweig " + FIXED_BRANCH + ")" + t;
+    if (sb) sb.classList.add("on");
+    if (db) db.hidden = false;
+  } else {
+    if (st) st.textContent = "Nicht verbunden. Token eintragen und \"Verbinden\" tippen.";
+    if (sb) sb.classList.remove("on");
+    if (db) db.hidden = true;
+  }
+}
+function connectCloud() {
+  var tok = elById("cToken");
+  if (!tok) return;
+  var token = String(tok.value || "").trim();
+  if (!token) { toast("Bitte erst einen GitHub-Token eintragen."); return; }
+  cloudConfig = { token: token };
+  cloudFailing = false;
+  lastCloudMsg = "";
+  fileSha = null;
+  lastSync = null;
+  var rem = elById("cRemember");
+  if (rem && rem.checked) lsSet(LS_CLOUD, JSON.stringify({ token: token }));
+  else lsDel(LS_CLOUD);
+  updateStatus();
+  cloudPull(false);
+}
+function disconnectCloud() {
+  cloudConfig = null;
+  fileSha = null;
+  lsDel(LS_CLOUD);
+  var tok = elById("cToken");
+  if (tok) tok.value = "";
+  updateStatus();
+  toast("Sync getrennt. Deine Einträge bleiben auf diesem Gerät gespeichert.");
+}
+function loadCloud() {
+  var raw = null;
+  try { raw = JSON.parse(lsGet(LS_CLOUD) || "null"); } catch (e) { raw = null; }
+  if (raw && typeof raw === "object" && typeof raw.token === "string" && raw.token) {
+    cloudConfig = { token: raw.token };
+    var tok = elById("cToken");
+    if (tok) tok.value = raw.token;
+    var rem = elById("cRemember");
+    if (rem) rem.checked = true;
+  }
+}
+
+// ---------- Farbschema ----------
+function applyTheme() {
+  var dark = themeMode === "dark" ||
+    (themeMode === "auto" && typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  var root = typeof document !== "undefined" ? document.documentElement : null;
+  if (root) root.setAttribute("data-theme", dark ? "dark" : "light");
+}
+function updateThemeBtn() {
+  var b = elById("themeBtn");
+  if (!b) return;
+  b.textContent = themeMode === "light" ? "☀️" : themeMode === "dark" ? "🌙" : "🌗";
+  b.title = "Farbschema: " + (themeMode === "auto" ? "automatisch" : themeMode === "dark" ? "dunkel" : "hell");
+}
+function loadTheme() {
+  var t = lsGet(LS_THEME);
+  themeMode = (t === "light" || t === "dark") ? t : "auto";
+}
+
+// ---------- Start ----------
+function loadLocal() {
+  var raw = null;
+  try { raw = JSON.parse(lsGet(LS_DATA) || "null"); } catch (e) { raw = null; }
+  state = sanitize(raw);
+}
+function wireEvents() {
+  var prev = elById("prevBtn");
+  if (prev) prev.addEventListener("click", function () { gotoDate(shiftDay(currentDate, -1)); });
+  var next = elById("nextBtn");
+  if (next) next.addEventListener("click", function () { gotoDate(shiftDay(currentDate, 1)); });
+  var today = elById("todayBtn");
+  if (today) today.addEventListener("click", function () { gotoDate(todayKey()); });
+  var jump = elById("jumpDate");
+  if (jump) jump.addEventListener("change", function () { if (jump.value) gotoDate(jump.value); });
+  var theme = elById("themeBtn");
+  if (theme) theme.addEventListener("click", function () {
+    themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
+    lsSet(LS_THEME, themeMode === "auto" ? "" : themeMode);
+    applyTheme();
+    updateThemeBtn();
+  });
+  var syncBtn = elById("syncBtn");
+  if (syncBtn) syncBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var p = elById("syncPanel");
+    if (!p) return;
+    p.hidden = !p.hidden;
+    if (!p.hidden) updateStatus();
+  });
+  var conn = elById("connectBtn");
+  if (conn) conn.addEventListener("click", connectCloud);
+  var disc = elById("disconnectBtn");
+  if (disc) disc.addEventListener("click", disconnectCloud);
+  var pull = elById("pullBtn");
+  if (pull) pull.addEventListener("click", function () { cloudPull(true); });
+  var exp = elById("exportBtn");
+  if (exp) exp.addEventListener("click", exportData);
+  var imp = elById("importBtn");
+  var impFile = elById("importFile");
+  if (imp && impFile) imp.addEventListener("click", function () { impFile.click(); });
+  if (impFile) impFile.addEventListener("change", function () {
+    if (impFile.files && impFile.files[0]) importData(impFile.files[0]);
+    impFile.value = "";
+  });
+  var tb = elById("toastBtn");
+  if (tb) tb.addEventListener("click", function () {
+    var fn = toastAction;
+    hideToast();
+    if (fn) fn();
+  });
+  document.addEventListener("click", function (e) {
+    var p = elById("syncPanel");
+    if (!p || p.hidden) return;
+    if (p.contains && p.contains(e.target)) return;
+    var sb = elById("syncBtn");
+    if (sb && sb.contains && sb.contains(e.target)) return;
+    p.hidden = true;
+  });
+}
+function init() {
+  buildSections();
+  loadTheme();
+  applyTheme();
+  updateThemeBtn();
+  loadLocal();
+  loadCloud();
+  renderDate();
+  renderAll();
+  updateStatus();
+  wireEvents();
+  if (connected()) cloudPull(false);
+  setInterval(function () { if (connected()) cloudPull(false); }, 15 * 60 * 1000);
+}
+if (typeof window !== "undefined" && typeof document !== "undefined" && document.getElementById) {
+  init();
+}
+</script>
+</body>
+</html>
