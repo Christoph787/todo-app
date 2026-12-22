@@ -92,6 +92,35 @@
     border-radius: 10px; background: var(--accent); color: #fff;
     border: none; font-weight: 700; padding: 0 18px; font-size: 1.05rem;
   }
+  .waterBar { height: 10px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; margin: 10px 0 4px; }
+  .waterBarFill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.25s; }
+  .waterTotal { font-size: 0.85rem; color: var(--muted); }
+  .quickRow { display: flex; gap: 8px; margin-top: 10px; }
+  .quickRow button {
+    flex: 1; background: var(--accent); color: #fff;
+    border: none; font-weight: 700; padding: 12px 14px; border-radius: 10px; font-size: 1rem;
+  }
+  .quickRow button:hover { filter: brightness(1.08); }
+  .customRow { display: flex; gap: 8px; margin-top: 8px; }
+  .customRow input {
+    flex: 1; font: inherit; padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg); color: var(--text);
+  }
+  .customRow input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .customRow button {
+    background: var(--card); color: var(--text); font-weight: 700;
+    border-radius: 10px; padding: 0 16px; font-size: 1.05rem;
+  }
+  .drinkChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .drinkChip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--accent-soft); border-radius: 999px;
+    padding: 4px 6px 4px 12px; font-size: 0.85rem; font-weight: 600;
+  }
+  .drinkChip .t { color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+  .drinkChip button { border: none; background: transparent; padding: 2px 7px; border-radius: 999px; opacity: 0.6; font-size: 0.8rem; }
+  .drinkChip button:hover { opacity: 1; }
   #toast {
     position: fixed; left: 50%; bottom: 24px;
     transform: translateX(-50%) translateY(16px);
@@ -173,6 +202,8 @@ var MEALS = [
   { id: "abend", label: "Abendessen", icon: "🌙", ph: "z. B. Kartoffeln mit Quark" },
   { id: "snacks", label: "Snacks", icon: "🍎", ph: "z. B. Apfel, Handvoll Nüsse" }
 ];
+var WATER_GOAL = 3000;
+var BOTTLE_ML = 650;
 
 // ---------- Zustand ----------
 var state = { version: 1, savedAt: "", days: {} };
@@ -235,7 +266,7 @@ function b64Encode(str) {
 }
 
 // ---------- Datenmodell ----------
-function emptyDay() { return { frueh: [], mittag: [], abend: [], snacks: [] }; }
+function emptyDay() { return { frueh: [], mittag: [], abend: [], snacks: [], wasser: [] }; }
 function mealIds() { return MEALS.map(function (m) { return m.id; }); }
 function sanitize(raw) {
   var out = { version: 1, savedAt: "", days: {} };
@@ -256,6 +287,17 @@ function sanitize(raw) {
         });
         if (day[m.id].length) has = true;
       });
+      var wArr = Array.isArray(d && d.wasser) ? d.wasser : [];
+      day.wasser = wArr.filter(function (e) {
+        return e && typeof e === "object" && isFinite(Number(e.ml)) && Number(e.ml) > 0;
+      }).map(function (e) {
+        return {
+          id: (typeof e.id === "string" && e.id) ? e.id : newId(),
+          ml: Math.round(Number(e.ml)),
+          time: (typeof e.time === "string" && e.time) ? e.time : ""
+        };
+      });
+      if (day.wasser.length) has = true;
       if (has) out.days[key] = day;
     });
   }
@@ -268,7 +310,8 @@ function ensureDay(dateKey) {
 function pruneDay(dateKey) {
   var d = state.days[dateKey];
   if (!d) return;
-  var empty = mealIds().every(function (id) { return !d[id] || !d[id].length; });
+  var empty = mealIds().every(function (id) { return !d[id] || !d[id].length; }) &&
+    !(d.wasser && d.wasser.length);
   if (empty) delete state.days[dateKey];
 }
 function markChanged() {
@@ -448,7 +491,22 @@ function cloudPush(seed, retry) {
 function buildSections() {
   var main = elById("meals");
   if (!main) return;
-  main.innerHTML = MEALS.map(function (m) {
+  var waterHtml =
+    '<section class="meal" id="sec-wasser">' +
+    '<div class="mealHead"><span class="icon">💧</span><h2>Trinken</h2>' +
+    '<span class="count" id="count-wasser">0 ml</span></div>' +
+    '<div class="waterBar"><div class="waterBarFill" id="waterFill"></div></div>' +
+    '<div class="waterTotal" id="waterTotal">0 / ' + WATER_GOAL + ' ml</div>' +
+    '<div class="quickRow">' +
+    '<button id="bottleBtn" title="Eine Fitx-Flasche (650 ml) eintragen">＋ Flasche (650 ml)</button>' +
+    '</div>' +
+    '<div class="customRow">' +
+    '<input id="waterCustom" inputmode="numeric" placeholder="Eigene Menge in ml, z. B. 300" aria-label="Trinken: eigene Menge in ml">' +
+    '<button id="waterPlus" title="Menge hinzufügen" aria-label="Trinken: Menge hinzufügen">＋</button>' +
+    '</div>' +
+    '<div class="drinkChips" id="waterChips"></div>' +
+    '</section>';
+  main.innerHTML = waterHtml + MEALS.map(function (m) {
     return '<section class="meal" id="sec-' + m.id + '">' +
       '<div class="mealHead"><span class="icon">' + m.icon + '</span><h2>' + m.label + '</h2>' +
       '<span class="count" id="count-' + m.id + '">0</span></div>' +
@@ -511,6 +569,7 @@ function renderMeal(mealId) {
 }
 function renderAll() {
   MEALS.forEach(function (m) { renderMeal(m.id); });
+  renderWater();
 }
 function renderDate() {
   var label = elById("dateLabel");
@@ -533,6 +592,77 @@ function gotoDate(k) {
   currentDate = k;
   renderDate();
   renderAll();
+}
+
+// ---------- Trinken ----------
+function renderWater() {
+  var day = state.days[currentDate] || emptyDay();
+  var list = day.wasser || [];
+  var total = 0;
+  list.forEach(function (e) { total += e.ml || 0; });
+  var fill = elById("waterFill");
+  if (fill) {
+    var pct = WATER_GOAL ? Math.min(100, Math.round((total / WATER_GOAL) * 100)) : 0;
+    fill.style.width = pct + "%";
+    if (pct >= 100) fill.classList.add("full");
+    else fill.classList.remove("full");
+  }
+  var t = elById("waterTotal");
+  if (t) t.textContent = total + " / " + WATER_GOAL + " ml" + (total >= WATER_GOAL ? "  ✓ Ziel erreicht!" : "");
+  var c = elById("count-wasser");
+  if (c) c.textContent = total + " ml";
+  var chips = elById("waterChips");
+  if (!chips) return;
+  chips.innerHTML = "";
+  list.forEach(function (entry) {
+    var chip = document.createElement("span");
+    chip.className = "drinkChip";
+    var amt = document.createElement("span");
+    amt.textContent = entry.ml + " ml";
+    chip.appendChild(amt);
+    if (entry.time) {
+      var tt = document.createElement("span");
+      tt.className = "t";
+      tt.textContent = "· " + entry.time;
+      chip.appendChild(tt);
+    }
+    var bd = document.createElement("button");
+    bd.title = "Löschen";
+    bd.textContent = "✕";
+    bd.addEventListener("click", function () { deleteWater(entry.id); });
+    chip.appendChild(bd);
+    chips.appendChild(chip);
+  });
+  chips.style.display = list.length ? "" : "none";
+}
+function addWater(ml) {
+  ml = Math.round(Number(ml));
+  if (!isFinite(ml) || ml <= 0) { toast("Bitte eine Menge in ml (z. B. 300) eingeben."); return; }
+  var day = ensureDay(currentDate);
+  var now = new Date();
+  day.wasser.push({ id: newId(), ml: ml, time: pad2(now.getHours()) + ":" + pad2(now.getMinutes()) });
+  markChanged();
+  renderWater();
+}
+function deleteWater(id) {
+  var day = state.days[currentDate];
+  if (!day || !day.wasser) return;
+  var idx = -1;
+  for (var i = 0; i < day.wasser.length; i++) {
+    if (day.wasser[i].id === id) { idx = i; break; }
+  }
+  if (idx < 0) return;
+  var removed = day.wasser.splice(idx, 1)[0];
+  var removedDate = currentDate;
+  pruneDay(currentDate);
+  markChanged();
+  renderWater();
+  toast("Trinkeintrag gelöscht.", "Rückgängig", function () {
+    var d = ensureDay(removedDate);
+    d.wasser.push(removed);
+    markChanged();
+    if (removedDate === currentDate) renderWater();
+  });
 }
 
 // ---------- Aktionen ----------
@@ -718,6 +848,17 @@ function wireEvents() {
   if (today) today.addEventListener("click", function () { gotoDate(todayKey()); });
   var jump = elById("jumpDate");
   if (jump) jump.addEventListener("change", function () { if (jump.value) gotoDate(jump.value); });
+  var bottle = elById("bottleBtn");
+  if (bottle) bottle.addEventListener("click", function () { addWater(BOTTLE_ML); });
+  var wCustom = elById("waterCustom");
+  if (wCustom) wCustom.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { addWater(wCustom.value); wCustom.value = ""; }
+  });
+  var wPlus = elById("waterPlus");
+  if (wPlus) wPlus.addEventListener("click", function () {
+    addWater(wCustom ? wCustom.value : "");
+    if (wCustom) { wCustom.value = ""; wCustom.focus(); }
+  });
   var theme = elById("themeBtn");
   if (theme) theme.addEventListener("click", function () {
     themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
