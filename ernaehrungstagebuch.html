@@ -95,30 +95,27 @@
   .waterBar { height: 10px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; margin: 10px 0 4px; }
   .waterBarFill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.25s; }
   .waterTotal { font-size: 0.85rem; color: var(--muted); }
-  .quickRow { display: flex; gap: 8px; margin-top: 10px; }
-  .quickRow button {
-    flex: 1; background: var(--accent); color: #fff;
-    border: none; font-weight: 700; padding: 12px 14px; border-radius: 10px; font-size: 1rem;
-  }
-  .quickRow button:hover { filter: brightness(1.08); }
-  .customRow { display: flex; gap: 8px; margin-top: 8px; }
+  .customRow { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .customRow input {
-    flex: 1; font: inherit; padding: 9px 12px;
+    flex: 1; font: inherit; padding: 8px 12px; min-width: 130px;
     border: 1px solid var(--border); border-radius: 10px;
     background: var(--bg); color: var(--text);
   }
   .customRow input:focus { outline: 2px solid var(--accent); border-color: transparent; }
   .customRow button {
     background: var(--card); color: var(--text); font-weight: 700;
-    border-radius: 10px; padding: 0 16px; font-size: 1.05rem;
+    border-radius: 10px; padding: 8px 12px;
   }
+  .customRow .bottleBtn {
+    background: var(--accent); color: #fff; border-color: var(--accent); white-space: nowrap;
+  }
+  .customRow .bottleBtn:hover { filter: brightness(1.08); }
   .drinkChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .drinkChip {
     display: inline-flex; align-items: center; gap: 6px;
     background: var(--accent-soft); border-radius: 999px;
     padding: 4px 6px 4px 12px; font-size: 0.85rem; font-weight: 600;
   }
-  .drinkChip .t { color: var(--muted); font-weight: 400; font-size: 0.78rem; }
   .drinkChip button { border: none; background: transparent; padding: 2px 7px; border-radius: 999px; opacity: 0.6; font-size: 0.8rem; }
   .drinkChip button:hover { opacity: 1; }
   #toast {
@@ -293,8 +290,7 @@ function sanitize(raw) {
       }).map(function (e) {
         return {
           id: (typeof e.id === "string" && e.id) ? e.id : newId(),
-          ml: Math.round(Number(e.ml)),
-          time: (typeof e.time === "string" && e.time) ? e.time : ""
+          ml: Math.round(Number(e.ml))
         };
       });
       if (day.wasser.length) has = true;
@@ -497,10 +493,8 @@ function buildSections() {
     '<span class="count" id="count-wasser">0 ml</span></div>' +
     '<div class="waterBar"><div class="waterBarFill" id="waterFill"></div></div>' +
     '<div class="waterTotal" id="waterTotal">0 / ' + WATER_GOAL + ' ml</div>' +
-    '<div class="quickRow">' +
-    '<button id="bottleBtn" title="Eine Fitx-Flasche (650 ml) eintragen">＋ Flasche (650 ml)</button>' +
-    '</div>' +
     '<div class="customRow">' +
+    '<button id="bottleBtn" class="bottleBtn" title="Eine Fitx-Flasche (650 ml) eintragen">＋ Flasche (650 ml)</button>' +
     '<input id="waterCustom" inputmode="numeric" placeholder="Eigene Menge in ml, z. B. 300" aria-label="Trinken: eigene Menge in ml">' +
     '<button id="waterPlus" title="Menge hinzufügen" aria-label="Trinken: Menge hinzufügen">＋</button>' +
     '</div>' +
@@ -620,12 +614,6 @@ function renderWater() {
     var amt = document.createElement("span");
     amt.textContent = entry.ml + " ml";
     chip.appendChild(amt);
-    if (entry.time) {
-      var tt = document.createElement("span");
-      tt.className = "t";
-      tt.textContent = "· " + entry.time;
-      chip.appendChild(tt);
-    }
     var bd = document.createElement("button");
     bd.title = "Löschen";
     bd.textContent = "✕";
@@ -639,8 +627,7 @@ function addWater(ml) {
   ml = Math.round(Number(ml));
   if (!isFinite(ml) || ml <= 0) { toast("Bitte eine Menge in ml (z. B. 300) eingeben."); return; }
   var day = ensureDay(currentDate);
-  var now = new Date();
-  day.wasser.push({ id: newId(), ml: ml, time: pad2(now.getHours()) + ":" + pad2(now.getMinutes()) });
+  day.wasser.push({ id: newId(), ml: ml });
   markChanged();
   renderWater();
 }
